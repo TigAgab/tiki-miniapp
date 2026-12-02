@@ -290,7 +290,19 @@ async function apiBase() {
 async function call(path, body) {
   const headers = { 'Content-Type': 'application/json' };
   if (TG) headers['X-Init-Data'] = TG.initData; else if (DEV_USER) headers['X-Dev-User'] = DEV_USER;
-  const r = await fetch(API + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const opts = { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) };
+  let r = null;
+  // Тестовый туннель периодически меняет адрес: при сбое перечитываем config.json и повторяем (до ~2 минут)
+  for (let attempt = 0; attempt < 12; attempt++) {
+    try {
+      r = await fetch(API + path, opts);
+      if (![502, 503, 504, 530].includes(r.status)) break;
+    } catch (e) { r = null; }
+    if (attempt === 0) toast('Переподключаемся к серверу…');
+    await new Promise(res => setTimeout(res, 10000));
+    try { API = await apiBase(); } catch (e) {}
+  }
+  if (!r) throw new Error('Сервер недоступен, попробуйте чуть позже');
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(data.error || 'Ошибка ' + r.status), { status: r.status });
   return data;
