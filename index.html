@@ -10,7 +10,7 @@
 <style>
   /* Фирменная палитра MOEX 2026 (брендбук, с. 26–27). Чёрный не используется: текст — Dark grey #33373B (с. 57). */
   :root {
-    --red: #FF0508; --white: #FFFFFF; --beige: #F3EBDD; --grey: #F2F2F2; --bronze: #DCBF9A; --silver: #BFBFBF; --ink: #33373B;
+    --green: #178A4C; --red: #FF0508; --white: #FFFFFF; --beige: #F3EBDD; --grey: #F2F2F2; --bronze: #DCBF9A; --silver: #BFBFBF; --ink: #33373B;
     --ink-2: rgba(51,55,59,.62); --ink-3: rgba(51,55,59,.38); --line: rgba(51,55,59,.09);
     --beige-soft: #F9F5EE;           /* светлый переход бежевого к белому, как во внутренних карточках соцсетей (с. 69–70) */
     --bronze-soft: rgba(220,191,154,.28);
@@ -99,8 +99,9 @@
 
   .row { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); }
   .row:last-child { border-bottom: 0; } .row .t { flex: 1; min-width: 0; } .row small { color: var(--ink-2); font-size: 12px; display: block; margin-top: 1px; }
-  .plus-amt { font-weight: 600; color: var(--ink); } .plus-amt::before { content: '+'; color: var(--red); margin-right: 1px; }
-  .minus-amt { font-weight: 600; color: var(--ink-2); }
+  /* История: начисления — зелёные, списания — красные */
+  .plus-amt { font-weight: 600; color: var(--green); } .plus-amt::before { content: '+'; margin-right: 1px; }
+  .minus-amt { font-weight: 600; color: var(--red); }
   .rank { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 13px; color: var(--ink-2); flex-shrink: 0; }
   .rank.r1 { background: var(--red); color: var(--white); } .rank.r2 { background: var(--bronze); color: var(--white); } .rank.r3 { background: var(--silver); color: var(--white); }
   .av { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); font-weight: 600; font-size: 13px; flex-shrink: 0; background: var(--beige); }
@@ -935,7 +936,7 @@ $('agreeBtn').onclick = async () => {
 // ---------- Версия ----------
 // Telegram и GitHub Pages держат страницу в кэше до 10 минут. При открытии сверяемся с version.json (он без кэша)
 // и, если вышла новая версия, перезагружаемся по новому адресу — данные Telegram в адресе (#...) сохраняются.
-const APP_VERSION = '2026-12-02.3';
+const APP_VERSION = '2026-12-02.4';
 async function ensureFreshVersion() {
   if (!location.hostname.endsWith('github.io')) return false;
   try {
