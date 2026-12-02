@@ -37,9 +37,6 @@
   /* Фирменный заголовок продукта: сокращённый знак слева от названия (с. 15, 19) */
   .brandbar { display: flex; align-items: center; gap: 10px; padding: 6px 2px 16px; }
   .brandbar .logo { height: 15px; width: 213.3px; flex-shrink: 0; display: block; }
-  .dots { margin-left: auto; display: flex; gap: 6px; }
-  .dots i { width: 9px; height: 9px; border-radius: 50%; display: block; }
-  .dots i:nth-child(1) { background: var(--red); } .dots i:nth-child(2) { background: var(--bronze); } .dots i:nth-child(3) { background: var(--white); }
 
   /* Главная карточка баланса — по образцу карточки «Итоги» (с. 70) */
   .hero-card { background: linear-gradient(180deg, var(--beige-soft) 0%, var(--white) 70%); border: 1.5px solid var(--white);
@@ -202,7 +199,7 @@
     <div class="spinner" id="spinner"></div>
 
     <section class="screen" id="s-home">
-      <div class="brandbar"><svg class="logo" role="img" aria-label="MOEX DERIVATIVES"><use href="#moex-derivatives"/></svg><span class="dots"><i></i><i></i><i></i></span></div>
+      <div class="brandbar"><svg class="logo" role="img" aria-label="MOEX DERIVATIVES"><use href="#moex-derivatives"/></svg></div>
       <div class="hero-card">
         <div class="hero-top"><span class="tag">Ваш баланс</span><span class="lvl-chip" id="lvlName"></span></div>
         <div class="num"><b id="bal">0</b><span id="balWord">тиков</span></div>
@@ -285,7 +282,7 @@
 
   <!-- Первый вход: правила и согласие -->
   <div class="cover" id="onb">
-    <div class="brandbar"><svg class="logo" role="img" aria-label="MOEX DERIVATIVES"><use href="#moex-derivatives"/></svg><span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="brandbar"><svg class="logo" role="img" aria-label="MOEX DERIVATIVES"><use href="#moex-derivatives"/></svg></div>
     <div class="welcome">
       <span class="tag">Программа лояльности</span>
       <h2>Добро пожаловать в&nbsp;«Тики»</h2>
@@ -306,7 +303,7 @@
 
   <!-- Нет подписки / открыто не из Telegram / ошибка связи -->
   <div class="cover" id="gate">
-    <div class="brandbar"><svg class="logo" role="img" aria-label="MOEX DERIVATIVES"><use href="#moex-derivatives"/></svg><span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="brandbar"><svg class="logo" role="img" aria-label="MOEX DERIVATIVES"><use href="#moex-derivatives"/></svg></div>
     <div class="welcome gate-card"><span class="tag">Тики</span><h2 id="gateTitle"></h2><div class="lead" id="gateText"></div></div>
     <div id="gateActions"></div>
   </div>
