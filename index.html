@@ -307,6 +307,7 @@ function fly(text) {
 function openSheet(html) { $('sheetBody').innerHTML = html; $('sheet').classList.add('on'); $('sheetBg').classList.add('on'); }
 function closeSheet() { $('sheet').classList.remove('on'); $('sheetBg').classList.remove('on'); clearInterval(qTimer); }
 function go(s) {
+  if (S && S.accepted) refresh().catch(() => {});
   document.querySelectorAll('.screen').forEach(x => x.classList.toggle('on', x.id === 's-' + s));
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.s === s));
   $('main').scrollTop = 0;
@@ -323,11 +324,22 @@ function earnedToast(res, what) {
 }
 
 // ---------- Загрузка и отрисовка ----------
-async function refresh() {
+async function refresh(quiet) {
+  const prev = S ? S.balance : null;
   S = await call('/api/state');
   render();
+  // тики, пришедшие «снаружи» (комментарий в канале, розыгрыш), показываем сразу
+  if (!quiet && prev !== null && S.balance > prev && !$('sheet').classList.contains('on')) {
+    fly('+' + (S.balance - prev));
+    const h = S.history[0];
+    toast(`+${S.balance - prev} тиков${h && h.amount > 0 ? ': ' + (h.note || KIND[h.kind] || '') : ''}`);
+  }
   return S;
 }
+// автообновление: при возврате в приложение и раз в 15 секунд, пока оно открыто
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S && S.accepted) refresh().catch(() => {}); });
+if (TG) TG.onEvent('activated', () => { if (S && S.accepted) refresh().catch(() => {}); });
+setInterval(() => { if (!document.hidden && S && S.accepted && !$('sheet').classList.contains('on')) refresh().catch(() => {}); }, 15000);
 
 function render() {
   const L = S.levels, li = S.level, cur = L[li], nxt = L[li + 1];
@@ -399,7 +411,7 @@ $('codeBtn').onclick = async () => {
   $('codeBtn').disabled = true;
   try {
     const r = await call('/api/code', { word });
-    if (r.ok) { $('codeIn').value = ''; earnedToast(r, 'Верно'); await refresh(); } else toast(r.error);
+    if (r.ok) { $('codeIn').value = ''; earnedToast(r, 'Верно'); await refresh(true); } else toast(r.error);
   } catch (e) { toast(e.message); }
   $('codeBtn').disabled = false;
 };
@@ -415,7 +427,7 @@ async function answerTerm(i, btn) {
   if (!r.ok) { closeSheet(); return toast(r.error); }
   document.querySelectorAll('[data-term]').forEach(b => { if (+b.dataset.term === r.answer) b.classList.add('right'); });
   if (!r.correct) btn.classList.add('wrong');
-  setTimeout(async () => { closeSheet(); r.correct ? earnedToast(r, 'Верно') : toast('Не угадали. ' + r.explain + ' Завтра новый термин'); await refresh(); }, 1100);
+  setTimeout(async () => { closeSheet(); r.correct ? earnedToast(r, 'Верно') : toast('Не угадали. ' + r.explain + ' Завтра новый термин'); await refresh(true); }, 1100);
 }
 
 let QZ = null, qi = 0, qAns = [], qTimer, qLeft;
@@ -453,7 +465,7 @@ async function finishQuiz() {
     <p>${r.right === r.total ? 'Все ответы верные — бонус +30!' : 'Хороший результат!'}${S.levels[S.level].mult > 1 && r.amount ? '<br>С учётом бонуса уровня ' + multStr(S.levels[S.level].mult) : ''}${r.capped ? '<br>Часть тиков не начислена: дневной лимит 150' : ''}</p>
     <div class="pill" style="display:inline-block;font-size:18px;padding:8px 18px;margin-bottom:16px">+${r.amount} тиков</div>
     <button class="btn" id="quizOk">Готово</button></div>`);
-  $('quizOk').onclick = async () => { closeSheet(); if (r.amount) earnedToast(r, 'Викторина'); await refresh(); };
+  $('quizOk').onclick = async () => { closeSheet(); if (r.amount) earnedToast(r, 'Викторина'); await refresh(true); };
 }
 
 // ---------- Магазин ----------
@@ -488,7 +500,7 @@ function openCheckout() {
     if (TG && TG.requestContact) {
       TG.requestContact(async ok => {
         if (!ok) return toast('Без телефона курьер не сможет доставить заказ');
-        for (let t = 0; t < 10 && !S.user.phone; t++) { await new Promise(r => setTimeout(r, 800)); await refresh(); }
+        for (let t = 0; t < 10 && !S.user.phone; t++) { await new Promise(r => setTimeout(r, 800)); await refresh(true); }
         if (S.user.phone) { $('phoneBtn').textContent = 'Номер из Telegram получен ✓'; upd(); } else toast('Номер ещё не дошёл, попробуйте через минуту');
       });
     } else toast('Откройте приложение в Telegram, чтобы поделиться номером');
@@ -499,7 +511,7 @@ async function placeOrder(address) {
   try {
     const r = await call('/api/order', { item_id: pick.item.id, size: pick.size, address, consent: true });
     if (!r.ok) return toast(r.error);
-    closeSheet(); await refresh();
+    closeSheet(); await refresh(true);
     toast(pick.item.digital ? 'Заказ оформлен! Редакция пришлёт рамку в личные сообщения' : r.status === 'review' ? 'Заказ на проверке у редакции — статус в профиле' : 'Заказ оформлен! Статус — в профиле');
   } catch (e) { toast(e.message); }
 }
@@ -538,7 +550,7 @@ $('agreeBtn').onclick = async () => {
     const r = await call('/api/accept', {});
     if (!r.ok) { toast(r.error); return updAgree(); }
     $('onb').classList.remove('on'); $('nav').style.visibility = '';
-    await refresh(); go('home');
+    await refresh(true); go('home');
     if (r.welcome) { fly('+' + r.welcome); toast(`Вы в программе! +${r.welcome} приветственных тиков`); }
   } catch (e) { toast(e.message); updAgree(); }
 };
@@ -551,7 +563,7 @@ $('agreeBtn').onclick = async () => {
   }
   try {
     API = await apiBase();
-    await refresh();
+    await refresh(true);
   } catch (e) {
     $('spinner').remove();
     return gate('Сервер недоступен', 'Тестовый сервер сейчас выключен или перезапускается. Попробуйте позже. (' + e.message + ')');
