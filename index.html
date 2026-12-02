@@ -120,7 +120,9 @@
   .btn:active { transform: scale(.98); }
   .btn:disabled { background: var(--grey); color: var(--ink-3); cursor: default; }
   .btn.ghost { background: var(--beige); color: var(--ink); }
-  input.field { width: 100%; padding: 14px 16px; border-radius: var(--r-btn); border: 1.5px solid transparent; background: var(--grey); color: var(--ink);
+  input.field, textarea.field { width: 100%; padding: 14px 16px; border-radius: var(--r-btn); border: 1.5px solid transparent; background: var(--grey); color: var(--ink);
+  textarea.field { resize: none; font: inherit; line-height: 1.4; }
+  .flabel { display: block; color: var(--ink-2); font-size: 13px; margin: 10px 0 -4px 2px; }
                 font: inherit; margin: 12px 0; outline: none; transition: border-color .2s, background .2s; }
   input.field:focus { border-color: var(--bronze); background: var(--white); }
   input.code { text-transform: uppercase; letter-spacing: .1em; font-weight: 600; }
@@ -327,7 +329,7 @@
     <label class="check"><input type="checkbox" id="c1"> <span>Мне есть 18 лет, я прочитал(а) правила программы и согласен(на) с ними</span></label>
     <label class="check"><input type="checkbox" id="c2"> <span>Согласен(на) на обработку данных моего Telegram-аккаунта (ID, имя, username) для участия в программе</span></label>
     <button class="btn" id="agreeBtn" disabled style="margin-top:18px">Я согласен с правилами программы</button>
-    <p class="muted center" style="margin-top:12px">Телефон и адрес попросим только при первом заказе</p>
+    <p class="muted center" style="margin-top:12px">ФИО, телефон и адрес попросим только при заказе мерча</p>
   </div>
 
   <!-- Нет подписки / открыто не из Telegram / ошибка связи -->
@@ -713,33 +715,31 @@ function openItem(id) {
     i.digital ? placeOrder() : openCheckout();
   };
 }
+// Оформление физического товара: ФИО, телефон (вручную), адрес и согласие на обработку персональных данных.
+// ФИО и телефон из прошлого заказа подставляются сами. Окончательная проверка — на сервере.
 function openCheckout() {
   const i = pick.item;
   openSheet(`<span class="ttl">Оформление</span><p>${esc(i.name)}${pick.size ? ', размер ' + esc(pick.size) : ''} · ${fmt(i.price)} тиков</p>
-    <div class="muted" style="margin-bottom:6px">Телефон для курьера</div>
-    <button class="btn ghost" id="phoneBtn" style="margin-bottom:14px">${S.user.phone ? 'Номер из Telegram получен ✓' : 'Поделиться номером из Telegram'}</button>
-    <div class="muted">Адрес доставки (курьер биржи)</div>
-    <input class="field" id="addr" placeholder="Город, улица, дом, квартира">
-    <label class="check"><input type="checkbox" id="agree"> <span class="muted">Согласен(на) на обработку имени, телефона и адреса для доставки</span></label>
+    <label class="flabel" for="fio">ФИО получателя</label>
+    <input class="field" id="fio" autocomplete="name" placeholder="Иванов Иван Иванович" value="${esc(S.user.full_name)}">
+    <label class="flabel" for="tel">Телефон</label>
+    <input class="field" id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 900 123-45-67" value="${esc(S.user.phone)}">
+    <label class="flabel" for="addr">Адрес доставки (курьер биржи)</label>
+    <textarea class="field" id="addr" rows="2" autocomplete="street-address" placeholder="Город, улица, дом, квартира"></textarea>
+    <label class="check"><input type="checkbox" id="agree"> <span class="muted">Даю согласие на обработку моих персональных данных
+      (ФИО, телефон, адрес доставки): сбор, запись, хранение, использование и передачу службе доставки — для доставки заказа.
+      Адрес удаляется после получения заказа.</span></label>
     <button class="btn" id="confirmBtn" disabled>Подтвердить обмен</button>`);
-  const upd = () => $('confirmBtn').disabled = !(S.user.phone && $('agree').checked && $('addr').value.trim().length > 5);
-  $('addr').oninput = upd; $('agree').onchange = upd;
-  $('phoneBtn').onclick = () => {
-    if (S.user.phone) return;
-    if (TG && TG.requestContact) {
-      TG.requestContact(async ok => {
-        if (!ok) return toast('Без телефона курьер не сможет доставить заказ');
-        for (let t = 0; t < 10 && !S.user.phone; t++) { await new Promise(r => setTimeout(r, 800)); await refresh(true); }
-        if (S.user.phone) { $('phoneBtn').textContent = 'Номер из Telegram получен ✓'; upd(); } else toast('Номер ещё не дошёл, попробуйте через минуту');
-      });
-    } else toast('Откройте приложение в Telegram, чтобы поделиться номером');
-  };
-  $('confirmBtn').onclick = () => placeOrder($('addr').value);
+  const val = id => $(id).value.trim();
+  const upd = () => $('confirmBtn').disabled = !($('agree').checked && val('fio').split(/\s+/).length >= 2
+    && val('tel').replace(/\D/g, '').length >= 10 && val('addr').length >= 10);
+  ['fio', 'tel', 'addr'].forEach(id => $(id).oninput = upd); $('agree').onchange = upd; upd();
+  $('confirmBtn').onclick = () => placeOrder({ full_name: val('fio'), phone: val('tel'), address: val('addr'), consent: $('agree').checked });
 }
-async function placeOrder(address) {
+async function placeOrder(delivery) {
   try {
     await askWriteAccess(false);  // чтобы дошли статусы заказа
-    const r = await call('/api/order', { item_id: pick.item.id, size: pick.size, address, consent: true });
+    const r = await call('/api/order', { item_id: pick.item.id, size: pick.size, ...(delivery || {}) });
     if (!r.ok) return toast(r.error);
     closeSheet(); await refresh(true);
     toast(pick.item.digital ? 'Заказ оформлен! Редакция пришлёт рамку в личные сообщения' : r.status === 'review' ? 'Заказ на проверке у редакции — статус в профиле' : 'Заказ оформлен! Статус — в профиле');
@@ -965,7 +965,7 @@ $('agreeBtn').onclick = async () => {
 // ---------- Версия ----------
 // Telegram и GitHub Pages держат страницу в кэше до 10 минут. При открытии сверяемся с version.json (он без кэша)
 // и, если вышла новая версия, перезагружаемся по новому адресу — данные Telegram в адресе (#...) сохраняются.
-const APP_VERSION = '2026-12-02.6';
+const APP_VERSION = '2026-12-02.7';
 async function ensureFreshVersion() {
   if (!location.hostname.endsWith('github.io')) return false;
   try {
