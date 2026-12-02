@@ -248,7 +248,7 @@
       <h2>Рейтинг сезона</h2>
       <div class="card season-card">
         <div><b id="seasonName"></b><div class="muted" id="seasonLeft"></div></div>
-        <span class="status red">Топ-50 — бонус</span>
+        <span class="status red" id="paidPlaces"></span>
       </div>
       <div class="card" id="ratingList"></div>
       <h3>Бонусы по итогам сезона</h3>
@@ -270,7 +270,8 @@
       <h3>Справка</h3>
       <div class="card">
         <div class="row" id="rulesRow" style="cursor:pointer"><div class="t">Правила программы<small id="rulesVer"></small></div><span class="muted">›</span></div>
-        <div class="row" id="supportRow" style="cursor:pointer"><div class="t">Поддержка<small>написать боту</small></div><span class="muted">›</span></div>
+        <div class="row" id="supportRow" style="cursor:pointer"><div class="t">Поддержка<small>написать редакции в чат с ботом</small></div><span class="muted">›</span></div>
+        <div class="row" id="writeRow" style="cursor:pointer;display:none"><div class="t">Включить уведомления<small>Без них не узнаете о статусе заказа и ответах поддержки</small></div><span class="muted">›</span></div>
       </div>
     </section>
   </main>
@@ -455,12 +456,13 @@ function render() {
   $('perkLine').textContent = cur.mult > 1 ? `Бонус уровня ${multStr(cur.mult)} на викторины` : 'Тики не сгорают — копите на мерч';
 
   $('streakNum').textContent = `${S.streak} ${plural(S.streak, 'день', 'дня', 'дней')} подряд`;
-  const inWeek = S.streak % 7;
-  $('streakHint').textContent = `ещё ${7 - inWeek} ${plural(7 - inWeek, 'день', 'дня', 'дней')} до бонуса`;
+  // 7-й день серии — неделя закрыта: все 7 кружков закрашены, бонус уже начислен
+  const inWeek = S.streak ? (S.streak - 1) % 7 + 1 : 0;
+  $('streakHint').textContent = inWeek === 7 ? 'неделя закрыта — +50 начислено' : `ещё ${7 - inWeek} ${plural(7 - inWeek, 'день', 'дня', 'дней')} до бонуса`;
   $('streakDays').innerHTML = [1, 2, 3, 4, 5, 6, 7].map(i => `<div class="d ${i <= inWeek ? 'ok' : (i === inWeek + 1 ? 'next' : '')}">${i}</div>`).join('');
 
   const T = S.tasks, rows = [];
-  if (T.quiz) rows.push(taskRow('quiz', T.quiz.title, `${T.quiz.count} вопросов · до ${dateStr(T.quiz.closes_at)}`, T.quiz.done ? null : 'до +' + Math.round(80 * cur.mult), 'new'));
+  if (T.quiz) rows.push(taskRow('quiz', T.quiz.title, `${T.quiz.count} вопросов · до ${dateStr(T.quiz.closes_at)}`, T.quiz.done ? null : (T.quiz.in_progress ? 'продолжить' : 'до +' + Math.round(80 * cur.mult)), 'new'));
   rows.push(taskRow('term', 'Термин дня', 'Один вопрос в день', T.term_done ? null : `+${Math.round(5 * cur.mult)}`));
   rows.push(taskRow('comment', 'Комментарии под постами', `Засчитано сегодня: ${T.comments_today} из ${T.comments_max}`, T.comments_today >= T.comments_max ? null : '+5'));
   if (!T.quiz) rows.push(taskRow('noquiz', 'Викторина', 'Следующая скоро — анонс будет в канале', 'скоро', 'off'));
@@ -474,6 +476,7 @@ function render() {
   $('homeShop').innerHTML = S.catalog.filter(i => !i.blocked).map(itemCard).join('') || '<div class="empty">Пока ничего — выполните пару заданий, и здесь появится первый мерч</div>';
 
   const se = S.season;
+  $('paidPlaces').textContent = `Топ-${se.paid_places} — бонус`;
   $('seasonName').textContent = 'Сезон ' + se.id.replace('-', ' ');
   $('seasonLeft').textContent = `До «экспирации» сезона ${se.days_left} ${plural(se.days_left, 'день', 'дня', 'дней')}`;
   $('bonusTable').innerHTML = se.bonus.map(([lo, hi, a]) => `<div class="row"><span class="rank ${lo === 1 ? 'r1' : ''}">${lo === hi ? lo : ''}</span><div class="t">${lo === hi ? lo : lo + '–' + hi} место${lo === 1 ? '<small>и бейдж «Чемпион сезона»</small>' : ''}</div><b>${fmt(a)}</b></div>`).join('');
@@ -496,6 +499,7 @@ function render() {
   $('history').innerHTML = S.history.map(h => `<div class="row"><div class="t">${esc(h.note || KIND[h.kind] || h.kind)}<small>${dateStr(h.created_at)}</small></div>
       <span class="${h.amount > 0 ? 'plus-amt' : 'minus-amt'}">${h.amount > 0 ? '' : '−'}${fmt(Math.abs(h.amount))}</span></div>`).join('') || '<div class="row"><div class="t muted">Пока пусто</div></div>';
   $('rulesVer').textContent = 'вы приняли версию ' + S.rules_version;
+  $('writeRow').style.display = S.user.can_write ? 'none' : '';
 }
 const ini = () => S.user.name.split(' ').map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
 function taskRow(id, title, sub, reward, cls) {
@@ -535,43 +539,90 @@ async function answerTerm(i, btn) {
   setTimeout(async () => { closeSheet(); r.correct ? earnedToast(r, 'Верно') : toast('Не угадали. ' + r.explain + ' Завтра новый термин'); await refresh(true); }, 1100);
 }
 
-let QZ = null, qi = 0, qAns = [], qTimer, qLeft;
+// Вопросы выдаёт сервер по одному, таймер вопроса тоже идёт на сервере:
+// если закрыть викторину, время текущего вопроса не останавливается. Правильные ответы не присылаются.
+let QZ = null, QQ = null, qTimer, qBusy = false;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function openQuiz() {
   if (!S.tasks.quiz) return toast('Сейчас викторины нет');
   if (S.tasks.quiz.done) return toast('Вы уже проходили эту викторину');
   const q = await call('/api/quiz');
-  if (!q.ok) return toast(q.error);
-  QZ = q; qi = 0; qAns = [];
+  if (!q.ok) { toast(q.error); return refresh(true); }
+  QZ = q;
   openSheet(`<span class="tag">Викторина</span><span class="ttl" style="margin-top:14px">${esc(q.title)}</span>
-    <p>${q.questions.length} вопросов, на каждый ${q.seconds} секунд. Пройти можно один раз — за каждый верный ответ 10 тиков, за все верные ещё +30.</p>
-    <button class="btn" id="qStart">Начать</button>`);
-  $('qStart').onclick = showQ;
+    <p>${q.started ? `Вы остановились на вопросе ${Math.min(q.index + 1, q.total)} из ${q.total}.`
+      : `${q.total} ${plural(q.total, 'вопрос', 'вопроса', 'вопросов')}, на каждый ${q.seconds} секунд. Пройти можно один раз — за каждый верный ответ 10 тиков, за все верные ещё +30.`}
+    Таймер идёт на сервере: если закрыть викторину, время вопроса не остановится.</p>
+    <button class="btn" id="qStart">${q.started ? 'Продолжить' : 'Начать'}</button>`);
+  $('qStart').onclick = () => quizStep(nextQ);
 }
-function showQ() {
+async function quizStep(fn) {
+  try { await fn(); } catch (e) { clearInterval(qTimer); closeSheet(); toast(e.message); refresh(true).catch(() => {}); }
+}
+async function nextQ() {
   clearInterval(qTimer);
-  if (qi >= QZ.questions.length) return finishQuiz();
-  const { q, options } = QZ.questions[qi]; qLeft = QZ.seconds;
-  openSheet(`<div class="qhead"><span>Вопрос <b>${qi + 1}</b> из ${QZ.questions.length}</span><span id="qSec">${qLeft} с</span></div>
-    <div class="qtimer"><i id="qBar" style="width:100%"></i></div><span class="ttl" style="margin-bottom:16px">${esc(q)}</span>
-    ${options.map((x, i) => `<button class="ans" data-q="${i}">${esc(x)}</button>`).join('')}`);
-  qTimer = setInterval(() => {
-    qLeft--; if ($('qSec')) { $('qSec').textContent = qLeft + ' с'; $('qBar').style.width = (qLeft / QZ.seconds * 100) + '%'; }
-    if (qLeft <= 0) { clearInterval(qTimer); qAns.push(-1); qi++; showQ(); }
-  }, 1000);
+  const r = await call('/api/quiz/next', { id: QZ.id });
+  if (!r.ok) { closeSheet(); toast(r.error); return refresh(true); }
+  if (r.done) return showQuizResult(r);
+  QQ = r; qBusy = false;
+  const deadline = Date.now() + r.seconds_left * 1000;
+  openSheet(`<div class="qhead"><span>Вопрос <b>${r.index + 1}</b> из ${r.total}</span><span id="qSec"></span></div>
+    <div class="qtimer"><i id="qBar"></i></div><span class="ttl" style="margin-bottom:16px">${esc(r.q)}</span>
+    ${r.options.map((x, i) => `<button class="ans" data-q="${i}">${esc(x)}</button>`).join('')}`);
+  const tick = () => {
+    const left = Math.max(0, (deadline - Date.now()) / 1000);
+    if ($('qSec')) { $('qSec').textContent = Math.ceil(left) + ' с'; $('qBar').style.width = (left / r.seconds * 100) + '%'; }
+    if (left <= 0) answerQ(-1);
+  };
+  tick(); qTimer = setInterval(tick, 250);
 }
-function answerQ(i, btn) {
-  clearInterval(qTimer); qAns.push(i);
-  document.querySelectorAll('[data-q]').forEach(b => b.disabled = true); btn.classList.add('pick');
-  setTimeout(() => { qi++; showQ(); }, 350);
+function answerQ(choice, btn) {
+  if (qBusy || !QQ) return;
+  qBusy = true; clearInterval(qTimer);
+  document.querySelectorAll('[data-q]').forEach(b => b.disabled = true);
+  if (btn) btn.classList.add('pick');
+  quizStep(async () => {
+    const r = await call('/api/quiz/answer', { id: QZ.id, index: QQ.index, choice });
+    if (!r.ok) throw new Error(r.error);
+    if (r.done) return showQuizResult(r);  // викторину закрыли, пока шло прохождение
+    if (!r.accepted && choice !== -1) toast('Время на вопрос вышло — ответ не засчитан');
+    await sleep(300);
+    await nextQ();
+  });
 }
-async function finishQuiz() {
-  const r = await call('/api/quiz', { id: QZ.id, answers: qAns });
-  if (!r.ok) { closeSheet(); return toast(r.error); }
+function showQuizResult(r) {
+  QQ = null;
+  const mult = S.levels[S.level].mult, amt = r.amount || 0;
   openSheet(`<div class="center"><span class="tag">Итоги</span><div class="result-num">${r.right} из ${r.total}</div>
-    <p>${r.right === r.total ? 'Все ответы верные — бонус +30!' : 'Хороший результат!'}${S.levels[S.level].mult > 1 && r.amount ? '<br>С учётом бонуса уровня ' + multStr(S.levels[S.level].mult) : ''}${r.capped ? '<br>Часть тиков не начислена: дневной лимит 150' : ''}</p>
-    <div class="reward"><b>+${r.amount}</b><span>${plural(r.amount, 'тик', 'тика', 'тиков')}</span></div>
+    <p>${r.right === r.total ? 'Все ответы верные — бонус +30!' : 'Хороший результат!'}${mult > 1 && amt ? '<br>С учётом бонуса уровня ' + multStr(mult) : ''}${r.capped ? '<br>Часть тиков не начислена: дневной лимит 150' : ''}</p>
+    <div class="reward"><b>+${amt}</b><span>${plural(amt, 'тик', 'тика', 'тиков')}</span></div>
     <button class="btn" id="quizOk">Готово</button></div>`);
-  $('quizOk').onclick = async () => { closeSheet(); if (r.amount) earnedToast(r, 'Викторина'); await refresh(true); };
+  $('quizOk').onclick = async () => { closeSheet(); if (amt) earnedToast(r, 'Викторина'); await refresh(true); };
+}
+
+// ---------- Уведомления ----------
+// Бот может писать участнику, только если тот запускал бота или разрешил сообщения.
+// Без этого не дойдут статусы заказа и ответы поддержки — поэтому просим разрешение в нужные моменты.
+function openBot() {
+  if (!S || !S.bot_url) return toast('Напишите боту программы в Telegram');
+  if (TG) TG.openTelegramLink(S.bot_url); else window.open(S.bot_url, '_blank');
+}
+function askWriteAccess(manual) {
+  return new Promise(resolve => {
+    if (!S || S.user.can_write) return resolve(true);
+    if (!TG || !TG.requestWriteAccess || !TG.isVersionAtLeast('6.9')) {
+      if (manual) openBot();
+      return resolve(false);
+    }
+    TG.requestWriteAccess(async ok => {
+      if (ok) {
+        try { const r = await call('/api/write_access', {}); S.user.can_write = r.can_write; } catch (e) {}
+        render();
+        if (manual) toast(S.user.can_write ? 'Уведомления включены' : 'Не получилось — откройте чат с ботом и нажмите «Старт»');
+      } else if (manual) toast('Без уведомлений статус заказа можно смотреть в профиле');
+      resolve(ok);
+    });
+  });
 }
 
 // ---------- Магазин ----------
@@ -615,6 +666,7 @@ function openCheckout() {
 }
 async function placeOrder(address) {
   try {
+    await askWriteAccess(false);  // чтобы дошли статусы заказа
     const r = await call('/api/order', { item_id: pick.item.id, size: pick.size, address, consent: true });
     if (!r.ok) return toast(r.error);
     closeSheet(); await refresh(true);
@@ -647,7 +699,8 @@ document.addEventListener('click', e => {
 $('sheetBg').onclick = closeSheet;
 $('openRules').onclick = openRules;
 $('rulesRow').onclick = openRules;
-$('supportRow').onclick = () => TG ? TG.close() : toast('Напишите боту в Telegram');
+$('supportRow').onclick = openBot;
+$('writeRow').onclick = () => askWriteAccess(true);
 const updAgree = () => $('agreeBtn').disabled = !($('c1').checked && $('c2').checked);
 $('c1').onchange = updAgree; $('c2').onchange = updAgree;
 $('agreeBtn').onclick = async () => {
@@ -658,6 +711,7 @@ $('agreeBtn').onclick = async () => {
     $('onb').classList.remove('on'); $('nav').style.visibility = '';
     await refresh(true); go('home');
     if (r.welcome) { fly('+' + r.welcome); toast(`Вы в программе! +${r.welcome} приветственных тиков`); }
+    setTimeout(() => askWriteAccess(false), 2800);
   } catch (e) { toast(e.message); updAgree(); }
 };
 
