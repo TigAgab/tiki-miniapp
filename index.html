@@ -348,10 +348,10 @@ async function refresh(quiet) {
   }
   return S;
 }
-// автообновление: при возврате в приложение и раз в 15 секунд, пока оно открыто
+// автообновление: при возврате в приложение и раз в 30 секунд, пока оно открыто
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S && S.accepted) refresh().catch(() => {}); });
 if (TG) TG.onEvent('activated', () => { if (S && S.accepted) refresh().catch(() => {}); });
-setInterval(() => { if (!document.hidden && S && S.accepted && !$('sheet').classList.contains('on')) refresh().catch(() => {}); }, 15000);
+setInterval(() => { if (!document.hidden && S && S.accepted && !$('sheet').classList.contains('on')) refresh().catch(() => {}); }, 30000);
 
 function render() {
   const L = S.levels, li = S.level, cur = L[li], nxt = L[li + 1];
