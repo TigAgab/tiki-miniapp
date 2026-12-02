@@ -35,9 +35,8 @@
   .muted { color: var(--ink-2); font-size: 13px; } .center { text-align: center; }
 
   /* Фирменный заголовок продукта: сокращённый знак слева от названия (с. 15, 19) */
-  .brandbar { display: flex; align-items: center; gap: 10px; padding: 4px 2px 14px; }
-  .mark { width: 30px; height: 18px; flex-shrink: 0; }
-  .brandbar .name { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; line-height: 1.15; }
+  .brandbar { display: flex; align-items: center; gap: 10px; padding: 6px 2px 16px; }
+  .brandbar .logo { height: 15px; width: 213.3px; flex-shrink: 0; display: block; }
   .dots { margin-left: auto; display: flex; gap: 6px; }
   .dots i { width: 9px; height: 9px; border-radius: 50%; display: block; }
   .dots i:nth-child(1) { background: var(--red); } .dots i:nth-child(2) { background: var(--bronze); } .dots i:nth-child(3) { background: var(--white); }
@@ -69,7 +68,8 @@
   .streak-card { padding: 16px 18px; }
   .streak-card .head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 14px; }
   .days { display: flex; justify-content: space-between; gap: 6px; }
-  .d { flex: 1; aspect-ratio: 1; max-width: 40px; border-radius: 50%; background: var(--grey); display: grid; place-items: center; font-size: 12px; color: var(--ink-3); font-weight: 600; }
+  .d { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 50%; background: var(--grey); display: flex; align-items: center; justify-content: center;
+       font-size: 13px; line-height: 1; color: var(--ink-3); font-weight: 600; }
   .d.ok { background: var(--bronze); color: var(--white); }
   .d.next { background: var(--white); box-shadow: inset 0 0 0 1.5px var(--red); color: var(--red); }
 
@@ -191,8 +191,8 @@
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <!-- Сокращённый фирменный знак «лесенка» (брендбук, с. 10, 19). Для боевой версии заменить официальным файлом от дизайн-центра -->
-    <symbol id="moex-mark" viewBox="0 0 212 130"><rect x="0" y="52" width="212" height="78" fill="#FF0508"/><rect x="82" y="0" width="130" height="53" fill="#FF0508"/></symbol>
+    <!-- Логотип MOEX DERIVATIVES — векторные кривые из брендбука MOEX 2026, с. 20 (без изменений) -->
+    <symbol id="moex-derivatives" viewBox="0 0 529.98 37.27"><g fill="#FF0508"><path fill-rule="nonzero" d="M0 36.72L0 14.07L22.65 14.07L22.65 0.48L58.86 0.48L58.86 36.72L0 36.72"/><path fill-rule="nonzero" d="M84.44 0.49L95.2 26.74L95.62 26.74L106.38 0.49L114.41 0.49L114.41 36.71L108.11 36.71L108.11 11.83L107.77 11.83L97.76 36.62L93.05 36.62L83.04 11.78L82.7 11.78L82.7 36.72L76.4 36.72L76.4 0.49L84.43 0.49L84.44 0.49"/><path fill-rule="nonzero" d="M135.78 37.22C126.26 37.22 119.13 30.3 119.13 18.6C119.13 6.9 126.27 0 135.78 0C145.29 0 152.42 6.89 152.42 18.61C152.42 30.33 145.28 37.22 135.78 37.22L135.78 37.22M135.78 5.89C129.88 5.89 125.73 10.37 125.73 18.61C125.73 26.86 129.88 31.33 135.78 31.33C141.67 31.33 145.82 26.86 145.82 18.61C145.82 10.37 141.69 5.89 135.78 5.89"/><path fill-rule="nonzero" d="M157.16 0.49L180.72 0.49L180.72 5.99L163.72 5.99L163.72 15.82L179.5 15.82L179.5 21.33L163.72 21.33L163.72 31.21L180.86 31.21L180.86 36.71L157.16 36.71L157.16 0.49"/><path fill-rule="nonzero" d="M199.38 13.76L199.67 13.76L207.68 0.5L215.17 0.5L204 18.61L215.34 36.72L207.73 36.72L199.67 23.54L199.38 23.54L191.32 36.72L183.75 36.72L195.19 18.61L183.89 0.49L191.41 0.49L199.38 13.75L199.38 13.76"/><path fill-rule="nonzero" d="M229.68 36.72L229.68 0.49L242.2 0.49C252.99 0.49 259.53 7.29 259.53 18.57C259.53 29.85 252.99 36.71 241.95 36.71L229.67 36.71L229.68 36.72M241.64 31.04C249.19 31.04 253.02 26.91 253.02 18.58C253.02 10.24 249.18 6.18 241.82 6.18L236.23 6.18L236.23 31.05L241.63 31.05L241.64 31.04"/><path fill-rule="nonzero" d="M264.27 0.49L287.83 0.49L287.83 5.99L270.83 5.99L270.83 15.82L286.61 15.82L286.61 21.33L270.83 21.33L270.83 31.21L287.97 31.21L287.97 36.71L264.27 36.71L264.27 0.49"/><path fill-rule="nonzero" d="M293.03 0.49L306.62 0.49C314.93 0.49 319.39 5.16 319.39 12.07C319.39 16.99 317.14 20.64 312.88 22.35L320.71 36.71L313.39 36.71L306.28 23.45L299.59 23.45L299.59 36.71L293.03 36.71L293.03 0.49L293.03 0.49M305.65 18C310.51 18 312.7 15.93 312.7 12.08C312.7 8.23 310.5 5.98 305.61 5.98L299.6 5.98L299.6 18.01L305.65 18.01L305.65 18"/><path fill-rule="nonzero" d="M330.51 36.72L323.94 36.72L323.94 0.49L330.51 0.49L330.51 36.71L330.51 36.72"/><path fill-rule="nonzero" d="M350.42 29.01L350.79 29.01L360.2 0.49L367.42 0.49L354.65 36.71L346.55 36.71L333.79 0.49L340.98 0.49L350.42 29.01"/><path fill-rule="nonzero" d="M364.1 36.72L376.85 0.49L384.95 0.49L397.72 36.71L390.72 36.71L387.71 27.78L374.09 27.78L371.1 36.71L364.1 36.71L364.1 36.72M385.94 22.51L381.04 7.92L380.75 7.92L375.85 22.51L385.93 22.51L385.94 22.51"/><path fill-rule="nonzero" d="M395.03 0.49L423.93 0.49L423.93 5.99L412.73 5.99L412.73 36.71L406.22 36.71L406.22 5.99L395.02 5.99L395.02 0.49L395.03 0.49"/><path fill-rule="nonzero" d="M434.55 36.72L427.98 36.72L427.98 0.49L434.55 0.49L434.55 36.71L434.55 36.72"/><path fill-rule="nonzero" d="M454.45 29.01L454.83 29.01L464.24 0.49L471.46 0.49L458.68 36.71L450.58 36.71L437.82 0.49L445.02 0.49L454.45 29.01"/><path fill-rule="nonzero" d="M474.73 0.49L498.29 0.49L498.29 5.99L481.29 5.99L481.29 15.82L497.07 15.82L497.07 21.33L481.29 21.33L481.29 31.21L498.43 31.21L498.43 36.71L474.73 36.71L474.73 0.49"/><path fill-rule="nonzero" d="M516.35 5.55C512.25 5.55 509.81 7.56 509.79 10.28C509.75 13.31 512.98 14.56 515.94 15.26L519.34 16.11C524.78 17.41 529.96 20.26 529.98 26.55C529.96 32.94 524.93 37.27 516.24 37.27C507.55 37.27 502.44 33.21 502.17 26.02L508.63 26.02C508.9 29.82 512.08 31.66 516.18 31.66C520.29 31.66 523.4 29.59 523.42 26.5C523.4 23.68 520.82 22.46 516.91 21.48L512.79 20.42C506.83 18.88 503.14 15.89 503.14 10.69C503.12 4.29 508.83 0.01 516.43 0.01C524.03 0.01 529.37 4.34 529.49 10.47L523.18 10.47C522.84 7.39 520.26 5.56 516.34 5.56L516.35 5.55"/></g></symbol>
     <symbol id="i-cta-arrow" viewBox="0 0 44 12"><path d="M1 6h41M37 1l5 5-5 5" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-cta-plus" viewBox="0 0 14 14"><path d="M7 1v12M1 7h12" fill="none" stroke="#33373B" stroke-width="1.5" stroke-linecap="round"/></symbol>
   </defs>
@@ -202,7 +202,7 @@
     <div class="spinner" id="spinner"></div>
 
     <section class="screen" id="s-home">
-      <div class="brandbar"><svg class="mark"><use href="#moex-mark"/></svg><span class="name">MOEX Derivatives</span><span class="dots"><i></i><i></i><i></i></span></div>
+      <div class="brandbar"><svg class="logo" role="img" aria-label="MOEX DERIVATIVES"><use href="#moex-derivatives"/></svg><span class="dots"><i></i><i></i><i></i></span></div>
       <div class="hero-card">
         <div class="hero-top"><span class="tag">Ваш баланс</span><span class="lvl-chip" id="lvlName"></span></div>
         <div class="num"><b id="bal">0</b><span id="balWord">тиков</span></div>
@@ -234,7 +234,6 @@
         <button class="btn" id="codeBtn">Проверить</button>
       </div>
       <div class="card" id="taskList"></div>
-      <p class="muted center" id="capLine" style="margin:12px 10px 0"></p>
     </section>
 
     <section class="screen" id="s-shop">
@@ -286,7 +285,7 @@
 
   <!-- Первый вход: правила и согласие -->
   <div class="cover" id="onb">
-    <div class="brandbar"><svg class="mark"><use href="#moex-mark"/></svg><span class="name">MOEX Derivatives</span><span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="brandbar"><svg class="logo" role="img" aria-label="MOEX DERIVATIVES"><use href="#moex-derivatives"/></svg><span class="dots"><i></i><i></i><i></i></span></div>
     <div class="welcome">
       <span class="tag">Программа лояльности</span>
       <h2>Добро пожаловать в&nbsp;«Тики»</h2>
@@ -307,7 +306,7 @@
 
   <!-- Нет подписки / открыто не из Telegram / ошибка связи -->
   <div class="cover" id="gate">
-    <div class="brandbar"><svg class="mark"><use href="#moex-mark"/></svg><span class="name">MOEX Derivatives</span><span class="dots"><i></i><i></i><i></i></span></div>
+    <div class="brandbar"><svg class="logo" role="img" aria-label="MOEX DERIVATIVES"><use href="#moex-derivatives"/></svg><span class="dots"><i></i><i></i><i></i></span></div>
     <div class="welcome gate-card"><span class="tag">Тики</span><h2 id="gateTitle"></h2><div class="lead" id="gateText"></div></div>
     <div id="gateActions"></div>
   </div>
@@ -423,8 +422,8 @@ function gate(title, text, actions) {
 function earnedToast(res, what) {
   const total = (res.amount || 0) + (res.streak_bonus || 0);
   if (total) fly('+' + total);
-  toast(res.amount ? `${what}: +${res.amount} тиков${res.streak_bonus ? `, серия +${res.streak_bonus}` : ''}${res.capped ? ' (дневной лимит)' : ''}`
-    : (res.capped ? 'Дневной лимит тиков исчерпан — продолжайте завтра' : what));
+  toast(res.amount ? `${what}: +${res.amount} ${plural(res.amount, 'тик', 'тика', 'тиков')}${res.streak_bonus ? `, серия +${res.streak_bonus}` : ''}`
+    : (what === 'Верно' ? 'Верно! Слово засчитано' : what));
 }
 
 // ---------- Загрузка и отрисовка ----------
@@ -468,7 +467,6 @@ function render() {
   if (!T.quiz) rows.push(taskRow('noquiz', 'Викторина', 'Следующая скоро — анонс будет в канале', 'скоро', 'off'));
   $('homeTasks').innerHTML = rows.join('');
   $('taskList').innerHTML = rows.join('');
-  $('capLine').textContent = `Сегодня ещё можно заработать до ${T.cap_left} тиков на заданиях (лимит 150 в день, розыгрыши — сверх лимита).`;
 
   const cats = ['Все', ...new Set(S.catalog.map(i => i.cat))];
   $('shopChips').innerHTML = cats.map(c => `<div class="chip ${c === CAT ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</div>`).join('');
@@ -594,7 +592,7 @@ function showQuizResult(r) {
   QQ = null;
   const mult = S.levels[S.level].mult, amt = r.amount || 0;
   openSheet(`<div class="center"><span class="tag">Итоги</span><div class="result-num">${r.right} из ${r.total}</div>
-    <p>${r.right === r.total ? 'Все ответы верные — бонус +30!' : 'Хороший результат!'}${mult > 1 && amt ? '<br>С учётом бонуса уровня ' + multStr(mult) : ''}${r.capped ? '<br>Часть тиков не начислена: дневной лимит 150' : ''}</p>
+    <p>${r.right === r.total ? 'Все ответы верные — бонус +30!' : 'Хороший результат!'}${mult > 1 && amt ? '<br>С учётом бонуса уровня ' + multStr(mult) : ''}</p>
     <div class="reward"><b>+${amt}</b><span>${plural(amt, 'тик', 'тика', 'тиков')}</span></div>
     <button class="btn" id="quizOk">Готово</button></div>`);
   $('quizOk').onclick = async () => { closeSheet(); if (amt) earnedToast(r, 'Викторина'); await refresh(true); };
