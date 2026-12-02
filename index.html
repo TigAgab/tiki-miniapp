@@ -836,7 +836,9 @@ async function showStep() {
   if (animate) await animateScroll(main, to, TOUR_MS); else main.scrollTop = to;
   await settle(els);
   const L = layout(rectOf(els), els);       // окончательная раскладка после прокрутки
-  setHole(L.box, els, true);
+  const prev = $('coachHole').dataset.box ? JSON.parse($('coachHole').dataset.box) : null;
+  const same = prev && ['top', 'left', 'width', 'height'].every(k => Math.abs(prev[k] - L.box[k]) <= 1);
+  if (!same) setHole(L.box, els, true);    // поправку в 1px не делаем — она выглядит как дрожание
   tip.style.top = L.tipY + 'px';
   tip.classList.remove('hide');
   tourBusy = false;
@@ -909,6 +911,7 @@ function setHole(box, els, animate) {
   Object.assign(hole.style, { top: box.top + 'px', left: box.left + 'px', width: box.width + 'px', height: box.height + 'px', borderRadius: radius });
   if (!animate) { hole.offsetHeight; hole.classList.remove('jump'); }
   hole.dataset.placed = '1';
+  hole.dataset.box = JSON.stringify(box);
 }
 function closeTour() {
   $('coach').classList.remove('on');
