@@ -174,7 +174,7 @@
   .coach { position: absolute; inset: 0; z-index: 8; visibility: hidden; opacity: 0; transition: opacity .35s ease, visibility 0s .35s; --tour-ease: cubic-bezier(.65,0,.35,1); }
   .coach.on { visibility: visible; opacity: 1; transition: opacity .35s ease; }
   .coach-hole { position: absolute; pointer-events: none; will-change: top, left, width, height;
-                box-shadow: 0 0 0 2px rgba(255,255,255,.92), 0 0 0 9999px rgba(33,35,38,.66);
+                box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 0 9999px rgba(33,35,38,.66);
                 transition: top .5s var(--tour-ease), left .5s var(--tour-ease), width .5s var(--tour-ease),
                             height .5s var(--tour-ease), border-radius .5s var(--tour-ease); }
   .coach-hole.jump { transition: none; }
@@ -777,7 +777,7 @@ const TOUR = [
     text: 'Ищите слово в постах канала и вводите его здесь. Каждое действует 48 часов.' },
   { s: 'tasks', el: '#taskList', title: 'Викторина, термин дня и комментарии',
     text: 'Викторина недели — 10 тиков за верный ответ и +30 за все верные. Термин дня — один вопрос и 10 секунд. Комментарии под постами от 20 символов — до 3 в день.' },
-  { s: 'shop', el: '#shopGrid', title: 'Магазин',
+  { s: 'shop', el: () => [...document.querySelectorAll('#shopGrid .item')].slice(0, 2), title: 'Магазин',
     text: 'Обменивайте тики на мерч. Каждую позицию можно взять раз в сезон, доставка — курьером биржи.' },
   { s: 'rating', el: '.season-card', title: 'Рейтинг сезона',
     text: 'Сезон длится квартал и заканчивается «экспирацией». Топ-10 получают бонусные тики, баланс и уровень сохраняются.' },
@@ -808,36 +808,42 @@ async function showStep() {
   const cur = document.querySelector('.screen.on');
   if (!cur || cur.id !== 's-' + st.s) {
     const tab = document.querySelector(`nav [data-s="${st.s}"]`);
-    if ($('coachHole').dataset.placed && tab) { setHole(tab.getBoundingClientRect(), tab, true); await wait(TOUR_MS); }
+    if ($('coachHole').dataset.placed && tab) { setHole(layout(tab.getBoundingClientRect(), [tab]).box, [tab], true); await wait(TOUR_MS); }
     go(st.s);
-    await settle(document.getElementById('s-' + st.s));
+    await settle([document.getElementById('s-' + st.s)]);
   } else {
     await wait(180);
   }
-  const el = typeof st.el === 'function' ? st.el() : document.querySelector(st.el);
+  const els = resolveEls(st);
   $('coachStep').textContent = `${tourStep + 1} из ${TOUR.length}`;
   $('coachTitle').textContent = st.title;
   $('coachText').textContent = st.text;
   $('coachNext').textContent = tourStep === TOUR.length - 1 ? 'Понятно' : 'Далее';
   $('coachSkip').style.display = tourStep === TOUR.length - 1 ? 'none' : '';
 
-  const main = $('main'), inMain = el && el.closest('main');
-  const from = main.scrollTop, to = inMain ? scrollTargetFor(el) : from;
-  const r = el.getBoundingClientRect();
-  const predicted = { top: r.top - (to - from), bottom: r.bottom - (to - from), left: r.left, right: r.right };
+  const main = $('main'), inMain = els[0].closest('main');
+  const from = main.scrollTop, to = inMain ? scrollTargetFor(els) : from;
+  const r = rectOf(els), dy = to - from;
   const animate = !!$('coachHole').dataset.placed;
-  setHole(predicted, el, animate);
+  setHole(layout({ top: r.top - dy, bottom: r.bottom - dy, left: r.left, right: r.right }, els).box, els, animate);
   if (animate) await animateScroll(main, to, TOUR_MS); else main.scrollTop = to;
-  await settle(el);
-  const hole = setHole(el.getBoundingClientRect(), el, true);   // поправка, если что-то сдвинулось
-  placeTip(hole);
+  await settle(els);
+  const L = layout(rectOf(els), els);       // окончательная раскладка после прокрутки
+  setHole(L.box, els, true);
+  tip.style.top = L.tipY + 'px';
   tip.classList.remove('hide');
   tourBusy = false;
 }
-
+const resolveEls = st => [].concat(typeof st.el === 'function' ? st.el() : document.querySelector(st.el)).filter(Boolean);
+// Общий прямоугольник одного или нескольких блоков
+function rectOf(els) {
+  const rs = els.map(e => e.getBoundingClientRect());
+  return { top: Math.min(...rs.map(r => r.top)), bottom: Math.max(...rs.map(r => r.bottom)),
+           left: Math.min(...rs.map(r => r.left)), right: Math.max(...rs.map(r => r.right)) };
+}
 // Куда прокрутить экран, чтобы блок оказался у верха (подсказка встанет под ним)
-function scrollTargetFor(el) {
-  const main = $('main'), m = main.getBoundingClientRect(), r = el.getBoundingClientRect();
+function scrollTargetFor(els) {
+  const main = $('main'), m = main.getBoundingClientRect(), r = rectOf(els);
   const max = main.scrollHeight - main.clientHeight;
   return Math.round(Math.min(max, Math.max(0, main.scrollTop + (r.top - m.top) - 16)));
 }
@@ -859,47 +865,43 @@ function animateScroll(box, to, ms) {
   });
 }
 // Ждём, пока элемент перестанет двигаться (анимация появления экрана, перерисовка после загрузки данных)
-async function settle(el) {
+async function settle(els) {
   let prev = null;
   for (let i = 0; i < 25; i++) {
     await wait(40);
-    const r = el ? el.getBoundingClientRect() : null, key = r ? `${Math.round(r.top)}|${Math.round(r.height)}` : '';
+    const r = els.length ? rectOf(els) : null, key = r ? `${Math.round(r.top)}|${Math.round(r.bottom)}` : '';
     if (key === prev) return;
     prev = key;
   }
 }
 
-// Рамка повторяет форму блока: те же скругления (плюс отступ), целые пиксели, видимая часть экрана.
-// Слишком высокий блок обрезается снизу, чтобы под ним поместилась подсказка.
-function setHole(rect, el, animate) {
-  const app = $('app').getBoundingClientRect(), pad = 6, hole = $('coachHole');
-  let top = rect.top, bottom = rect.bottom;
-  if (el && el.closest('main')) {
+// Раскладка шага: где рамка и где подсказка (координаты внутри приложения, целые пиксели).
+// Блок показываем целиком; подсказка — под ним, а если не влезает — над ним.
+// Обрезаем блок, только если он выше, чем помещается вместе с подсказкой.
+function layout(rect, els) {
+  const app = $('app').getBoundingClientRect(), th = $('coachTip').offsetHeight || 170, gap = 12, edge = 10;
+  let top = rect.top - app.top, bottom = rect.bottom - app.top;
+  if (els[0] && els[0].closest('main')) {          // видимая часть экрана с контентом
     const m = $('main').getBoundingClientRect();
-    top = Math.max(top, m.top + 8); bottom = Math.min(bottom, m.bottom - 8);
+    top = Math.max(top, m.top - app.top + 2); bottom = Math.min(bottom, m.bottom - app.top - 2);
   }
-  const th = $('coachTip').offsetHeight || 170;
-  bottom = Math.min(bottom, Math.max(top + 120, app.bottom - th - 38));
-  // рамка не выходит за края экрана: иначе браузер может не нарисовать затемнение (у нижнего меню)
-  const x1 = Math.max(0, Math.round(rect.left - app.left - pad)), x2 = Math.min(Math.round(app.width), Math.round(rect.right - app.left + pad));
-  const y1 = Math.max(0, Math.round(top - app.top - pad)), y2 = Math.min(Math.round(app.height), Math.round(bottom - app.top + pad));
-  const box = { top: y1, left: x1, width: x2 - x1, height: y2 - y1 };
-  const cs = el ? getComputedStyle(el) : null;
-  const rad = k => { const v = cs ? parseFloat(cs[k]) || 0 : 0; return Math.round((v || (el && el.tagName === 'BUTTON' ? 14 : 22)) + pad); };
-  const radius = el && el.tagName === 'NAV'
-    ? `${rad('borderTopLeftRadius')}px ${rad('borderTopRightRadius')}px 0 0`
-    : `${rad('borderTopLeftRadius')}px ${rad('borderTopRightRadius')}px ${rad('borderBottomRightRadius')}px ${rad('borderBottomLeftRadius')}px`;
+  let tipY;
+  if (bottom + gap + th <= app.height - edge) tipY = bottom + gap;
+  else if (top - gap - th >= edge) tipY = top - gap - th;
+  else { bottom = Math.max(top + 100, app.height - edge - gap - th); tipY = bottom + gap; }
+  const x1 = Math.max(0, Math.round(rect.left - app.left)), x2 = Math.min(Math.round(app.width), Math.round(rect.right - app.left));
+  const y1 = Math.max(0, Math.round(top)), y2 = Math.min(Math.round(app.height), Math.round(bottom));
+  return { box: { top: y1, left: x1, width: x2 - x1, height: y2 - y1 }, tipY: Math.round(tipY) };
+}
+// Рамка вплотную к блоку и с его же скруглениями (у нижнего меню скруглены только верхние углы)
+function setHole(box, els, animate) {
+  const hole = $('coachHole'), el = els[0], cs = el ? getComputedStyle(el) : null;
+  const rad = k => { const v = cs ? parseFloat(cs[k]) || 0 : 0; return Math.round(v || (el && el.tagName === 'BUTTON' ? 14 : 0)); };
+  const radius = `${rad('borderTopLeftRadius')}px ${rad('borderTopRightRadius')}px ${rad('borderBottomRightRadius')}px ${rad('borderBottomLeftRadius')}px`;
   hole.classList.toggle('jump', !animate);
   Object.assign(hole.style, { top: box.top + 'px', left: box.left + 'px', width: box.width + 'px', height: box.height + 'px', borderRadius: radius });
   if (!animate) { hole.offsetHeight; hole.classList.remove('jump'); }
   hole.dataset.placed = '1';
-  return box;
-}
-function placeTip(box) {
-  const app = $('app').getBoundingClientRect(), tip = $('coachTip'), th = tip.offsetHeight, gap = 14;
-  const below = box.top + box.height + gap, above = box.top - gap - th;
-  const y = below + th <= app.height - 10 ? below : (above >= 10 ? above : Math.max(10, (app.height - th) / 2));
-  tip.style.top = Math.round(y) + 'px';
 }
 function closeTour() {
   $('coach').classList.remove('on');
@@ -910,8 +912,8 @@ $('coachNext').onclick = () => { if (tourBusy) return; if (tourStep < TOUR.lengt
 $('coachSkip').onclick = closeTour;
 window.addEventListener('resize', () => {
   if (!$('coach').classList.contains('on') || tourBusy) return;
-  const st = TOUR[tourStep], el = typeof st.el === 'function' ? st.el() : document.querySelector(st.el);
-  placeTip(setHole(el.getBoundingClientRect(), el, false));
+  const els = resolveEls(TOUR[tourStep]), L = layout(rectOf(els), els);
+  setHole(L.box, els, false); $('coachTip').style.top = L.tipY + 'px';
 });
 $('tourRow').onclick = () => openTour();
 $('supportRow').onclick = openBot;
@@ -930,8 +932,28 @@ $('agreeBtn').onclick = async () => {
   } catch (e) { toast(e.message); updAgree(); }
 };
 
+// ---------- Версия ----------
+// Telegram и GitHub Pages держат страницу в кэше до 10 минут. При открытии сверяемся с version.json (он без кэша)
+// и, если вышла новая версия, перезагружаемся по новому адресу — данные Telegram в адресе (#...) сохраняются.
+const APP_VERSION = '2026-12-02.3';
+async function ensureFreshVersion() {
+  if (!location.hostname.endsWith('github.io')) return false;
+  try {
+    const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    const latest = (await r.json()).v;
+    const tried = sessionStorage.getItem('tiki-reload-for');
+    if (latest && latest !== APP_VERSION && tried !== latest) {
+      sessionStorage.setItem('tiki-reload-for', latest);   // не больше одной попытки на версию — без зацикливания
+      location.replace(location.pathname + '?v=' + encodeURIComponent(latest) + location.hash);
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
+
 // ---------- Старт ----------
 (async () => {
+  if (await ensureFreshVersion()) return;
   if (!TG && !DEV_USER) {
     $('spinner').remove();
     return gate('Откройте в Telegram', 'Программа «Тики» работает внутри Telegram — откройте её кнопкой в канале или в боте.');
