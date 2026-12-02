@@ -139,6 +139,7 @@
   .sheet .pic { height: 170px; border-radius: 20px; display: grid; place-items: center; margin-bottom: 16px; }
   .sheet .pic .disc { width: 110px; height: 110px; border-radius: 50%; background: var(--bronze-soft); display: grid; place-items: center; }
   .sheet .pic svg { width: 58px; height: 58px; }
+  .pic.photo { overflow: hidden; } .pic.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .sheet .ttl { font-size: 21px; font-weight: 600; letter-spacing: -.01em; line-height: 1.25; display: block; }
   .sheet p { color: var(--ink-2); margin: 8px 0 16px; font-size: 14px; }
   .opts { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
@@ -168,6 +169,19 @@
 
   .cover { position: absolute; inset: 0; background: var(--beige); z-index: 4; overflow-y: auto; padding: 18px 16px 28px; display: none; }
   .cover.on { display: block; }
+  #tour.on { display: flex; flex-direction: column; }
+  .tour-card { flex: 1; display: flex; flex-direction: column; justify-content: center; text-align: center; padding: 8px 10px; }
+  .tour-ico { width: 84px; height: 84px; border-radius: 50%; background: var(--white); color: var(--red); display: grid; place-items: center; margin: 0 auto 22px; }
+  .tour-ico svg { width: 40px; height: 40px; }
+  .tour-card .step { color: var(--ink-3); font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+  .tour-card h2 { font-size: 24px; margin: 0 0 12px; }
+  .tour-card ul { list-style: none; text-align: left; background: var(--white); border-radius: 18px; padding: 6px 16px; margin-top: 8px; }
+  .tour-card li { padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--ink-2); }
+  .tour-card li:last-child { border-bottom: 0; } .tour-card li b { color: var(--ink); }
+  .tour-dots { display: flex; justify-content: center; gap: 6px; margin: 18px 0 14px; }
+  .tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); transition: all .2s; }
+  .tour-dots i.on { width: 22px; border-radius: 4px; background: var(--red); }
+  #tourSkip { margin-top: 8px; background: transparent; color: var(--ink-2); }
   .welcome { background: linear-gradient(180deg, var(--beige-soft) 0%, var(--white) 75%); border: 1.5px solid var(--white); border-radius: 28px;
              padding: 22px 20px; box-shadow: var(--shadow); margin-bottom: 12px; }
   .welcome h2 { font-size: 30px; margin: 22px 0 8px; }
@@ -265,6 +279,7 @@
       <div class="card" id="history"></div>
       <h3>Справка</h3>
       <div class="card">
+        <div class="row" id="tourRow" style="cursor:pointer"><div class="t">Как пользоваться приложением<small>короткое обучение</small></div><span class="muted">›</span></div>
         <div class="row" id="rulesRow" style="cursor:pointer"><div class="t">Правила программы<small id="rulesVer"></small></div><span class="muted">›</span></div>
         <div class="row" id="supportRow" style="cursor:pointer"><div class="t">Поддержка<small>написать редакции в чат с ботом</small></div><span class="muted">›</span></div>
         <div class="row" id="writeRow" style="cursor:pointer;display:none"><div class="t">Включить уведомления<small>Без них не узнаете о статусе заказа и ответах поддержки</small></div><span class="muted">›</span></div>
@@ -302,6 +317,14 @@
   </div>
 
   <!-- Нет подписки / открыто не из Telegram / ошибка связи -->
+  <!-- Обучение новичка: показывается сразу после принятия правил, повторно — из «Справки» -->
+  <div class="cover" id="tour">
+    <div class="tour-card" id="tourCard"></div>
+    <div class="tour-dots" id="tourDots"></div>
+    <button class="btn" id="tourNext">Далее</button>
+    <button class="btn" id="tourSkip">Пропустить</button>
+  </div>
+
   <div class="cover" id="gate">
     <div class="brandbar"><svg class="logo" role="img" aria-label="MOEX DERIVATIVES"><use href="#moex-derivatives"/></svg></div>
     <div class="welcome gate-card"><span class="tag">Тики</span><h2 id="gateTitle"></h2><div class="lead" id="gateText"></div></div>
@@ -501,10 +524,22 @@ function taskRow(id, title, sub, reward, cls) {
   return `<div class="task" data-task="${id}"><div class="ico">${TASK_ICONS[id] || ''}</div><div class="t"><b>${esc(title)}</b><small>${esc(sub)}</small></div>
     <span class="pill ${reward === null ? 'done' : (cls || '')}">${reward === null ? 'Готово ✓' : esc(reward)}</span></div>`;
 }
+// Фото товара: поле "photo" в content/catalog.json (например "img/tee.jpg", файл лежит в miniapp/img/).
+// Пока фото нет или оно не загрузилось — показываем иконку.
+function itemPic(i, k) {
+  const icon = `<div class="disc">${ITEM_SVG(i.id)}</div>`;
+  if (!i.photo) return `<div class="pic" style="background:${COLORS[k]}">${icon}</div>`;
+  return `<div class="pic photo" style="background:${COLORS[k]}"><img src="${esc(i.photo)}" alt="${esc(i.name)}" loading="lazy"
+    data-id="${esc(i.id)}" onerror="photoFailed(this)"></div>`;
+}
+function photoFailed(img) {
+  const pic = img.parentNode; pic.classList.remove('photo');
+  pic.innerHTML = `<div class="disc">${ITEM_SVG(img.dataset.id)}</div>`;
+}
 function itemCard(i) {
   const k = S.catalog.indexOf(i) % COLORS.length;
   return `<div class="item ${i.blocked ? 'cant' : ''}" data-item="${i.id}">
-    <div class="pic" style="background:${COLORS[k]}"><div class="disc">${ITEM_SVG(i.id)}</div></div>
+    ${itemPic(i, k)}
     <div class="info"><b>${esc(i.name)}</b><div class="price">${i.price ? fmt(i.price) + ' тиков' : 'По приглашению'}</div>
     <div class="why ${i.blocked ? '' : 'ok'}">${i.blocked ? esc(i.blocked) : 'Можно обменять'}</div></div></div>`;
 }
@@ -520,18 +555,41 @@ $('codeBtn').onclick = async () => {
   $('codeBtn').disabled = false;
 };
 
+// Термин дня: вопрос приходит только после «Начать», с этого момента на сервере идёт таймер (10 секунд).
+let termBusy = false;
 async function openTerm() {
   if (S.tasks.term_done) return toast('Термин дня уже пройден, приходите завтра');
-  const t = await call('/api/term');
-  openSheet(`<span class="tag">Термин дня</span><span class="ttl" style="margin:14px 0 16px">${esc(t.q)}</span>${t.options.map((a, i) => `<button class="ans" data-term="${i}">${esc(a)}</button>`).join('')}`);
+  const st = await call('/api/term');
+  if (st.done) { await refresh(true); return toast('Термин дня уже пройден, приходите завтра'); }
+  openSheet(`<span class="tag">Термин дня</span><span class="ttl" style="margin-top:14px">Один вопрос — ${st.seconds} секунд</span>
+    <p>Таймер запустится, когда нажмёте «Начать», и не остановится, если закрыть окно. Не успели — попытка на сегодня использована.</p>
+    <button class="btn" id="termStart">Начать</button>`);
+  $('termStart').onclick = () => startTerm().catch(e => { clearInterval(qTimer); closeSheet(); toast(e.message); });
+}
+async function startTerm() {
+  const t = await call('/api/term/start', {});
+  if (!t.ok) { closeSheet(); toast(t.error); return refresh(true); }
+  termBusy = false;
+  const deadline = Date.now() + t.seconds_left * 1000;
+  openSheet(`<div class="qhead"><span>Термин дня</span><span id="qSec"></span></div><div class="qtimer"><i id="qBar"></i></div>
+    <span class="ttl" style="margin-bottom:16px">${esc(t.q)}</span>${t.options.map((a, i) => `<button class="ans" data-term="${i}">${esc(a)}</button>`).join('')}`);
+  const tick = () => {
+    const left = Math.max(0, (deadline - Date.now()) / 1000);
+    if ($('qSec')) { $('qSec').textContent = Math.ceil(left) + ' с'; $('qBar').style.width = (left / t.seconds * 100) + '%'; }
+    if (left <= 0) answerTerm(-1).catch(e => toast(e.message));
+  };
+  clearInterval(qTimer); tick(); qTimer = setInterval(tick, 250);
 }
 async function answerTerm(i, btn) {
+  if (termBusy) return;
+  termBusy = true; clearInterval(qTimer);
   document.querySelectorAll('[data-term]').forEach(b => b.disabled = true);
   const r = await call('/api/term', { choice: i });
-  if (!r.ok) { closeSheet(); return toast(r.error); }
+  if (!r.ok) { closeSheet(); toast(r.error); return refresh(true); }
   document.querySelectorAll('[data-term]').forEach(b => { if (+b.dataset.term === r.answer) b.classList.add('right'); });
-  if (!r.correct) btn.classList.add('wrong');
-  setTimeout(async () => { closeSheet(); r.correct ? earnedToast(r, 'Верно') : toast('Не угадали. ' + r.explain + ' Завтра новый термин'); await refresh(true); }, 1100);
+  if (!r.correct && btn) btn.classList.add('wrong');
+  const msg = r.correct ? null : (r.late ? 'Время вышло. ' : 'Не угадали. ') + r.explain + ' Завтра новый термин';
+  setTimeout(async () => { closeSheet(); r.correct ? earnedToast(r, 'Верно') : toast(msg); await refresh(true); }, 1400);
 }
 
 // Вопросы выдаёт сервер по одному, таймер вопроса тоже идёт на сервере:
@@ -625,7 +683,7 @@ let pick = {};
 function openItem(id) {
   const i = S.catalog.find(x => x.id === id), k = S.catalog.indexOf(i) % COLORS.length;
   pick = { item: i, size: null };
-  openSheet(`<div class="pic" style="background:${COLORS[k]}"><div class="disc">${ITEM_SVG(i.id)}</div></div>
+  openSheet(`${itemPic(i, k)}
     <span class="ttl">${esc(i.name)}</span>
     <div style="font-weight:600;font-size:17px;margin-top:4px">${i.price ? fmt(i.price) + ' тиков' : 'По приглашению редакции'}</div>
     <p>${esc(i.desc)}</p>
@@ -694,6 +752,53 @@ document.addEventListener('click', e => {
 $('sheetBg').onclick = closeSheet;
 $('openRules').onclick = openRules;
 $('rulesRow').onclick = openRules;
+
+// ---------- Обучение ----------
+const TOUR = [
+  ['home', 'Главная', 'Баланс, уровень и серия', [
+    '<b>Баланс</b> — тики, которые можно потратить в магазине',
+    '<b>Уровень</b> растёт от всех заработанных тиков, покупки его не снижают',
+    '<b>Серия</b> — 7 дней подряд с начислениями дают +50 тиков']],
+  ['tasks', 'Задания', 'Где зарабатывать тики', [
+    '<b>Викторина недели</b> — 10 тиков за верный ответ и +30 за все верные',
+    '<b>Термин дня</b> — один вопрос и 10 секунд на ответ',
+    '<b>Кодовое слово</b> спрятано в посте канала, действует 48 часов',
+    '<b>Комментарии</b> под постами от 20 символов — до 3 в день']],
+  ['shop', 'Магазин', 'Мерч за тики', [
+    'Каждую позицию можно взять один раз за сезон',
+    'Доставка курьером биржи по России',
+    'Телефон и адрес попросим только при первом заказе']],
+  ['rating', 'Рейтинг', 'Сезон и бонусы', [
+    'Сезон длится квартал и заканчивается «экспирацией»',
+    'Топ-10 сезона получают бонусные тики',
+    'Рейтинг обнуляется каждый сезон, баланс и уровень остаются']],
+  ['profile', 'Профиль', 'Заказы и помощь', [
+    'Статусы заказов и история всех начислений',
+    '<b>Поддержка</b> — вопрос редакции прямо в чат с ботом',
+    'Включите уведомления, чтобы узнавать о заказах и ответах']],
+];
+let tourStep = 0, tourDone = null;
+function openTour(onDone) {
+  tourStep = 0; tourDone = onDone || null;
+  $('tour').classList.add('on'); renderTour();
+}
+function renderTour() {
+  const [scr, tab, title, points] = TOUR[tourStep];
+  const ico = document.querySelector(`nav [data-s="${scr}"] svg`);
+  $('tourCard').innerHTML = `<div class="tour-ico">${ico ? ico.outerHTML : ''}</div>
+    <div class="step">Вкладка «${tab}» · ${tourStep + 1} из ${TOUR.length}</div><h2>${title}</h2>
+    <ul>${points.map(p => `<li>${p}</li>`).join('')}</ul>`;
+  $('tourDots').innerHTML = TOUR.map((_, i) => `<i class="${i === tourStep ? 'on' : ''}"></i>`).join('');
+  $('tourNext').textContent = tourStep === TOUR.length - 1 ? 'Начать' : 'Далее';
+  $('tourSkip').style.visibility = tourStep === TOUR.length - 1 ? 'hidden' : '';
+}
+function closeTour() {
+  $('tour').classList.remove('on');
+  const fn = tourDone; tourDone = null; if (fn) fn();
+}
+$('tourNext').onclick = () => { if (tourStep < TOUR.length - 1) { tourStep++; renderTour(); } else closeTour(); };
+$('tourSkip').onclick = closeTour;
+$('tourRow').onclick = () => openTour();
 $('supportRow').onclick = openBot;
 $('writeRow').onclick = () => askWriteAccess(true);
 const updAgree = () => $('agreeBtn').disabled = !($('c1').checked && $('c2').checked);
@@ -706,7 +811,7 @@ $('agreeBtn').onclick = async () => {
     $('onb').classList.remove('on'); $('nav').style.visibility = '';
     await refresh(true); go('home');
     if (r.welcome) { fly('+' + r.welcome); toast(`Вы в программе! +${r.welcome} приветственных тиков`); }
-    setTimeout(() => askWriteAccess(false), 2800);
+    openTour(() => askWriteAccess(false));  // после обучения — разрешение на уведомления
   } catch (e) { toast(e.message); updAgree(); }
 };
 
