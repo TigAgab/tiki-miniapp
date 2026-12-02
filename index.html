@@ -2,6 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Тики</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -179,6 +181,8 @@
                 transition: top .5s var(--tour-ease), left .5s var(--tour-ease), width .5s var(--tour-ease),
                             height .5s var(--tour-ease), border-radius .5s var(--tour-ease); }
   .coach-hole.jump { transition: none; }
+  /* во время обучения экраны меняются без «выезда» — иначе рамка догоняет сдвигающийся блок и дёргается */
+  .app.touring .screen.on { animation: none; }
   .coach-tip { position: absolute; left: 14px; right: 14px; background: var(--white); border-radius: 20px; padding: 16px 18px 14px;
                box-shadow: 0 10px 30px rgba(0,0,0,.18); transition: opacity .25s ease, transform .25s ease; }
   .coach-tip.hide { opacity: 0; transform: translateY(8px); pointer-events: none; }
@@ -291,6 +295,7 @@
         <div class="row" id="supportRow" style="cursor:pointer"><div class="t">Поддержка<small>написать редакции в чат с ботом</small></div><span class="muted">›</span></div>
         <div class="row" id="writeRow" style="cursor:pointer;display:none"><div class="t">Включить уведомления<small>Без них не узнаете о статусе заказа и ответах поддержки</small></div><span class="muted">›</span></div>
       </div>
+          <p class="muted center" id="appVer" style="margin-top:14px;font-size:12px"></p>
     </section>
   </main>
 
@@ -795,6 +800,7 @@ function openTour(onDone) {
   closeSheet();
   $('coachHole').dataset.placed = '';
   $('coachTip').classList.add('hide');
+  $('app').classList.add('touring');
   $('coach').classList.add('on');
   showStep();
 }
@@ -906,6 +912,7 @@ function setHole(box, els, animate) {
 }
 function closeTour() {
   $('coach').classList.remove('on');
+  $('app').classList.remove('touring');
   go('home');
   const fn = tourDone; tourDone = null; if (fn) fn();
 }
@@ -936,7 +943,7 @@ $('agreeBtn').onclick = async () => {
 // ---------- Версия ----------
 // Telegram и GitHub Pages держат страницу в кэше до 10 минут. При открытии сверяемся с version.json (он без кэша)
 // и, если вышла новая версия, перезагружаемся по новому адресу — данные Telegram в адресе (#...) сохраняются.
-const APP_VERSION = '2026-12-02.4';
+const APP_VERSION = '2026-12-02.5';
 async function ensureFreshVersion() {
   if (!location.hostname.endsWith('github.io')) return false;
   try {
@@ -954,6 +961,7 @@ async function ensureFreshVersion() {
 
 // ---------- Старт ----------
 (async () => {
+  $('appVer').textContent = 'Версия ' + APP_VERSION;
   if (await ensureFreshVersion()) return;
   if (!TG && !DEV_USER) {
     $('spinner').remove();
