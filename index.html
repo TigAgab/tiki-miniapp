@@ -171,19 +171,23 @@
   .cover { position: absolute; inset: 0; background: var(--beige); z-index: 4; overflow-y: auto; padding: 18px 16px 28px; display: none; }
   .cover.on { display: block; }
   /* Обучение: всё вокруг затемнено, нужный блок интерфейса остаётся ярким, рядом подсказка */
-  .coach { position: absolute; inset: 0; z-index: 8; display: none; }
-  .coach.on { display: block; }
-  .coach-hole { position: absolute; border-radius: 22px; pointer-events: none;
-                box-shadow: 0 0 0 2px rgba(255,255,255,.95), 0 0 0 9999px rgba(33,35,38,.66);
-                transition: top .32s ease, left .32s ease, width .32s ease, height .32s ease; }
+  .coach { position: absolute; inset: 0; z-index: 8; visibility: hidden; opacity: 0; transition: opacity .35s ease, visibility 0s .35s; --tour-ease: cubic-bezier(.65,0,.35,1); }
+  .coach.on { visibility: visible; opacity: 1; transition: opacity .35s ease; }
+  .coach-hole { position: absolute; pointer-events: none; will-change: top, left, width, height;
+                box-shadow: 0 0 0 2px rgba(255,255,255,.92), 0 0 0 9999px rgba(33,35,38,.66);
+                transition: top .5s var(--tour-ease), left .5s var(--tour-ease), width .5s var(--tour-ease),
+                            height .5s var(--tour-ease), border-radius .5s var(--tour-ease); }
+  .coach-hole.jump { transition: none; }
   .coach-tip { position: absolute; left: 14px; right: 14px; background: var(--white); border-radius: 20px; padding: 16px 18px 14px;
-               box-shadow: 0 10px 30px rgba(0,0,0,.18); transition: top .32s ease, opacity .2s; }
+               box-shadow: 0 10px 30px rgba(0,0,0,.18); transition: opacity .25s ease, transform .25s ease; }
+  .coach-tip.hide { opacity: 0; transform: translateY(8px); pointer-events: none; }
   .coach-tip .step { color: var(--ink-3); font-size: 12px; font-weight: 600; margin-bottom: 4px; }
   .coach-tip b { display: block; font-size: 17px; margin-bottom: 4px; }
   .coach-tip p { color: var(--ink-2); font-size: 14px; margin: 0 0 14px; line-height: 1.45; }
   .coach-actions { display: flex; gap: 8px; align-items: center; }
   .coach-actions .btn { width: auto; flex: 1; padding: 12px; }
   #coachSkip { background: transparent; color: var(--ink-2); flex: 0 0 auto; padding: 12px 10px; }
+  @media (prefers-reduced-motion: reduce) { .coach, .coach-hole, .coach-tip { transition-duration: .01s !important; } }
   .welcome { background: linear-gradient(180deg, var(--beige-soft) 0%, var(--white) 75%); border: 1.5px solid var(--white); border-radius: 28px;
              padding: 22px 20px; box-shadow: var(--shadow); margin-bottom: 12px; }
   .welcome h2 { font-size: 30px; margin: 22px 0 8px; }
@@ -761,6 +765,8 @@ $('rulesRow').onclick = openRules;
 
 // ---------- Обучение ----------
 const TOUR = [
+  { s: 'home', el: 'nav', title: 'Разделы',
+    text: 'Внизу — пять разделов: главная, задания, магазин, рейтинг и профиль. Коротко покажем каждый.' },
   { s: 'home', el: '.hero-card', title: 'Ваш баланс',
     text: 'Тики, которые можно обменять на мерч. Уровень растёт от всех заработанных тиков — покупки его не снижают.' },
   { s: 'home', el: '.streak-card', title: 'Серия активности',
@@ -776,69 +782,124 @@ const TOUR = [
   { s: 'rating', el: '.season-card', title: 'Рейтинг сезона',
     text: 'Сезон длится квартал и заканчивается «экспирацией». Топ-10 получают бонусные тики, баланс и уровень сохраняются.' },
   { s: 'profile', el: () => $('supportRow').parentNode, title: 'Профиль и помощь',
-    text: 'Заказы, история начислений, поддержка и уведомления. Это обучение можно пройти снова здесь.' },
-  { s: 'profile', el: 'nav', title: 'Разделы', text: 'Переключайтесь между разделами внизу экрана. Удачи — и каждый тик на счету!' },
+    text: 'Заказы, история начислений, поддержка и уведомления. Это обучение можно пройти снова здесь. Удачи — и каждый тик на счету!' },
 ];
 let tourStep = 0, tourDone = null, tourBusy = false;
 const wait = ms => new Promise(r => setTimeout(r, ms));
+const TOUR_MS = matchMedia('(prefers-reduced-motion: reduce)').matches ? 10 : 500;   // = длительность transition рамки
+const easeInOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;      // та же кривая, что у рамки
+
 function openTour(onDone) {
   tourStep = 0; tourDone = onDone || null;
   closeSheet();
+  $('coachHole').dataset.placed = '';
+  $('coachTip').classList.add('hide');
   $('coach').classList.add('on');
   showStep();
 }
+
+// Шаг обучения: подсказка гаснет → (если нужен другой раздел) рамка переезжает на его кнопку внизу и раздел открывается →
+// экран плавно прокручивается, рамка одновременно едет к блоку → подсказка появляется рядом
 async function showStep() {
   if (tourBusy) return;
   tourBusy = true;
-  const st = TOUR[tourStep];
-  const screenOn = document.querySelector('.screen.on');
-  if (!screenOn || screenOn.id !== 's-' + st.s) { $('coachTip').style.opacity = 0; go(st.s); await wait(320); }
+  const st = TOUR[tourStep], tip = $('coachTip');
+  tip.classList.add('hide');
+  const cur = document.querySelector('.screen.on');
+  if (!cur || cur.id !== 's-' + st.s) {
+    const tab = document.querySelector(`nav [data-s="${st.s}"]`);
+    if ($('coachHole').dataset.placed && tab) { setHole(tab.getBoundingClientRect(), tab, true); await wait(TOUR_MS); }
+    go(st.s);
+    await settle(document.getElementById('s-' + st.s));
+  } else {
+    await wait(180);
+  }
   const el = typeof st.el === 'function' ? st.el() : document.querySelector(st.el);
-  if (el && el.closest('main')) await scrollToEl(el);
-  else await settle(el);
   $('coachStep').textContent = `${tourStep + 1} из ${TOUR.length}`;
   $('coachTitle').textContent = st.title;
   $('coachText').textContent = st.text;
   $('coachNext').textContent = tourStep === TOUR.length - 1 ? 'Понятно' : 'Далее';
   $('coachSkip').style.display = tourStep === TOUR.length - 1 ? 'none' : '';
-  placeCoach(el);
-  $('coachTip').style.opacity = 1;
+
+  const main = $('main'), inMain = el && el.closest('main');
+  const from = main.scrollTop, to = inMain ? scrollTargetFor(el) : from;
+  const r = el.getBoundingClientRect();
+  const predicted = { top: r.top - (to - from), bottom: r.bottom - (to - from), left: r.left, right: r.right };
+  const animate = !!$('coachHole').dataset.placed;
+  setHole(predicted, el, animate);
+  if (animate) await animateScroll(main, to, TOUR_MS); else main.scrollTop = to;
+  await settle(el);
+  const hole = setHole(el.getBoundingClientRect(), el, true);   // поправка, если что-то сдвинулось
+  placeTip(hole);
+  tip.classList.remove('hide');
   tourBusy = false;
 }
-// Прокручивает только экран (main), чтобы блок оказался у верха и подсказка поместилась под ним
-async function scrollToEl(el) {
+
+// Куда прокрутить экран, чтобы блок оказался у верха (подсказка встанет под ним)
+function scrollTargetFor(el) {
   const main = $('main'), m = main.getBoundingClientRect(), r = el.getBoundingClientRect();
-  main.scrollTo({ top: Math.max(0, main.scrollTop + (r.top - m.top) - 16), behavior: 'instant' });
-  $('app').scrollTop = 0;
-  await settle(el);
+  const max = main.scrollHeight - main.clientHeight;
+  return Math.round(Math.min(max, Math.max(0, main.scrollTop + (r.top - m.top) - 16)));
 }
-// Ждём, пока элемент перестанет двигаться (анимация экрана, перерисовка после обновления данных)
+function animateScroll(box, to, ms) {
+  const from = box.scrollTop;
+  if (Math.abs(to - from) < 1) return wait(ms);
+  return new Promise(res => {
+    const t0 = performance.now();
+    let done = false;
+    const finish = () => { if (!done) { done = true; box.scrollTop = to; res(); } };
+    const step = now => {
+      if (done) return;
+      const k = Math.min(1, (now - t0) / ms);
+      box.scrollTop = from + (to - from) * easeInOut(k);
+      k < 1 ? requestAnimationFrame(step) : finish();
+    };
+    requestAnimationFrame(step);
+    setTimeout(finish, ms + 150);  // если приложение свернули и кадры не рисуются — не зависаем
+  });
+}
+// Ждём, пока элемент перестанет двигаться (анимация появления экрана, перерисовка после загрузки данных)
 async function settle(el) {
   let prev = null;
   for (let i = 0; i < 25; i++) {
     await wait(40);
-    const r = el ? el.getBoundingClientRect() : null, key = r ? `${r.top}|${r.height}` : '';
+    const r = el ? el.getBoundingClientRect() : null, key = r ? `${Math.round(r.top)}|${Math.round(r.height)}` : '';
     if (key === prev) return;
     prev = key;
   }
 }
-// Ставит «окно» над элементом (обрезая его видимой областью экрана) и подсказку — под ним или над ним
-function placeCoach(el) {
-  const app = $('app').getBoundingClientRect(), pad = 6;
-  let r = el ? el.getBoundingClientRect() : { top: app.top + app.height / 2, bottom: app.top + app.height / 2, left: app.left + 20, right: app.right - 20 };
-  let top = r.top, bottom = r.bottom;
+
+// Рамка повторяет форму блока: те же скругления (плюс отступ), целые пиксели, видимая часть экрана.
+// Слишком высокий блок обрезается снизу, чтобы под ним поместилась подсказка.
+function setHole(rect, el, animate) {
+  const app = $('app').getBoundingClientRect(), pad = 6, hole = $('coachHole');
+  let top = rect.top, bottom = rect.bottom;
   if (el && el.closest('main')) {
     const m = $('main').getBoundingClientRect();
     top = Math.max(top, m.top + 8); bottom = Math.min(bottom, m.bottom - 8);
   }
-  const tip = $('coachTip'), th = tip.offsetHeight, gap = 14;
-  // высокий блок (например, весь каталог) обрезаем снизу, чтобы под ним поместилась подсказка
-  bottom = Math.min(bottom, Math.max(top + 120, app.bottom - th - gap - 24));
-  const hole = { top: top - app.top - pad, left: r.left - app.left - pad, width: r.right - r.left + pad * 2, height: bottom - top + pad * 2 };
-  Object.assign($('coachHole').style, { top: hole.top + 'px', left: hole.left + 'px', width: hole.width + 'px', height: hole.height + 'px' });
-  const below = hole.top + hole.height + gap, above = hole.top - gap - th;
-  let y = below + th <= app.height - 10 ? below : (above >= 10 ? above : Math.max(10, (app.height - th) / 2));
-  tip.style.top = y + 'px';
+  const th = $('coachTip').offsetHeight || 170;
+  bottom = Math.min(bottom, Math.max(top + 120, app.bottom - th - 38));
+  // рамка не выходит за края экрана: иначе браузер может не нарисовать затемнение (у нижнего меню)
+  const x1 = Math.max(0, Math.round(rect.left - app.left - pad)), x2 = Math.min(Math.round(app.width), Math.round(rect.right - app.left + pad));
+  const y1 = Math.max(0, Math.round(top - app.top - pad)), y2 = Math.min(Math.round(app.height), Math.round(bottom - app.top + pad));
+  const box = { top: y1, left: x1, width: x2 - x1, height: y2 - y1 };
+  const cs = el ? getComputedStyle(el) : null;
+  const rad = k => { const v = cs ? parseFloat(cs[k]) || 0 : 0; return Math.round((v || (el && el.tagName === 'BUTTON' ? 14 : 22)) + pad); };
+  const radius = el && el.tagName === 'NAV'
+    ? `${rad('borderTopLeftRadius')}px ${rad('borderTopRightRadius')}px 0 0`
+    : `${rad('borderTopLeftRadius')}px ${rad('borderTopRightRadius')}px ${rad('borderBottomRightRadius')}px ${rad('borderBottomLeftRadius')}px`;
+  hole.classList.toggle('jump', !animate);
+  Object.assign(hole.style, { top: box.top + 'px', left: box.left + 'px', width: box.width + 'px', height: box.height + 'px', borderRadius: radius });
+  if (!animate) { hole.offsetHeight; hole.classList.remove('jump'); }
+  hole.dataset.placed = '1';
+  return box;
+}
+function placeTip(box) {
+  const app = $('app').getBoundingClientRect(), tip = $('coachTip'), th = tip.offsetHeight, gap = 14;
+  const below = box.top + box.height + gap, above = box.top - gap - th;
+  const y = below + th <= app.height - 10 ? below : (above >= 10 ? above : Math.max(10, (app.height - th) / 2));
+  tip.style.top = Math.round(y) + 'px';
 }
 function closeTour() {
   $('coach').classList.remove('on');
@@ -847,7 +908,11 @@ function closeTour() {
 }
 $('coachNext').onclick = () => { if (tourBusy) return; if (tourStep < TOUR.length - 1) { tourStep++; showStep(); } else closeTour(); };
 $('coachSkip').onclick = closeTour;
-window.addEventListener('resize', () => { if ($('coach').classList.contains('on') && !tourBusy) showStep(); });
+window.addEventListener('resize', () => {
+  if (!$('coach').classList.contains('on') || tourBusy) return;
+  const st = TOUR[tourStep], el = typeof st.el === 'function' ? st.el() : document.querySelector(st.el);
+  placeTip(setHole(el.getBoundingClientRect(), el, false));
+});
 $('tourRow').onclick = () => openTour();
 $('supportRow').onclick = openBot;
 $('writeRow').onclick = () => askWriteAccess(true);
