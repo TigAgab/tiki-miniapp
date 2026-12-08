@@ -728,29 +728,51 @@ function openItem(id) {
 }
 // Оформление физического товара: ФИО, телефон (вручную), адрес и согласие на обработку персональных данных.
 // ФИО и телефон из прошлого заказа подставляются сами. Окончательная проверка — на сервере.
+// ---------- Маска телефона: всегда «+7 », пробелы ставятся сами: +7 999 123 12 34 ----------
+function phoneDigits(v) {            // 10 цифр номера без «+7»/«8»
+  let d = String(v || '').replace(/\D/g, '');
+  if (String(v || '').trim().startsWith('+7')) d = d.slice(1);     // «+7» из маски — не часть номера
+  if (d.length === 11 && (d[0] === '7' || d[0] === '8')) d = d.slice(1);  // вставили 8 999… или 7 999…
+  return d.slice(0, 10);
+}
+function fmtPhone(d) {
+  const p = [d.slice(0, 3), d.slice(3, 6), d.slice(6, 8), d.slice(8, 10)].filter(Boolean);
+  return '+7 ' + p.join(' ');
+}
+function phoneMask(el) {
+  const toEnd = () => requestAnimationFrame(() => { const n = el.value.length; el.setSelectionRange(n, n); });
+  const set = d => { el.value = fmtPhone(d); toEnd(); };
+  el.addEventListener('focus', () => { if (!el.value) set(''); else toEnd(); });
+  el.addEventListener('beforeinput', e => {
+    // стираем цифры, а не пробелы и не «+7»
+    if (e.inputType && e.inputType.startsWith('delete')) { e.preventDefault(); set(phoneDigits(el.value).slice(0, -1)); el.dispatchEvent(new Event('input')); }
+  });
+  el.addEventListener('input', () => { const d = phoneDigits(el.value); if (el.value !== fmtPhone(d)) set(d); });
+  el.addEventListener('click', toEnd);
+}
 function openCheckout() {
   const i = pick.item;
   openSheet(`<span class="ttl">Оформление</span><p>${esc(i.name)}${pick.size ? ', размер ' + esc(pick.size) : ''} · ${fmt(i.price)} тиков</p>
     <label class="flabel" for="fio">ФИО получателя</label>
     <input class="field" id="fio" autocomplete="name" placeholder="Иванов Иван Иванович" value="${esc(S.user.full_name)}">
     <label class="flabel" for="tel">Телефон</label>
-    <input class="field" id="tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 900 123-45-67" value="${esc(S.user.phone)}">
-    <label class="flabel" for="addr">Адрес доставки (курьер биржи)</label>
+    <input class="field" id="tel" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" placeholder="+7 999 123 12 34" value="${esc(fmtPhone(phoneDigits(S.user.phone)) )}">
+    <label class="flabel" for="addr">Адрес доставки (доставка осуществляется курьером)</label>
     <textarea class="field" id="addr" rows="2" autocomplete="street-address" placeholder="Город, улица, дом, квартира"></textarea>
     <label class="check"><input type="checkbox" id="agree"> <span class="muted">Даю согласие на обработку моих персональных данных
-      (ФИО, телефон, адрес доставки): сбор, запись, хранение, использование и передачу службе доставки — для доставки заказа.
-      Адрес удаляется после получения заказа.</span></label>
+      (ФИО, телефон, адрес доставки): сбор, запись, хранение, использование и передачу службе доставки — для доставки заказа.</span></label>
     <div class="form-err" id="formErr"></div>
     <button class="btn" id="confirmBtn">Подтвердить обмен</button>`);
   const val = id => $(id).value.trim();
   // Кнопка всегда активна: при нажатии показываем, что именно не так (автозаполнение iOS не всегда шлёт события ввода)
   const checks = [
     ['fio', () => val('fio').split(/\s+/).filter(Boolean).length >= 2, 'Укажите фамилию и имя'],
-    ['tel', () => val('tel').replace(/\D/g, '').length >= 10, 'Укажите телефон — минимум 10 цифр'],
+    ['tel', () => phoneDigits(val('tel')).length === 10, 'Укажите телефон'],
     ['addr', () => val('addr').length >= 10, 'Укажите адрес полностью: город, улица, дом, квартира'],
     ['agree', () => $('agree').checked, 'Отметьте согласие на обработку данных'],
   ];
   ['fio', 'tel', 'addr'].forEach(id => $(id).addEventListener('input', () => $(id).classList.remove('bad')));
+  phoneMask($('tel'));
   $('confirmBtn').onclick = () => {
     const bad = checks.filter(([, ok]) => !ok());
     checks.forEach(([id]) => (id === 'agree' ? $('agree').closest('.check') : $(id)).classList.remove('bad'));
@@ -1025,7 +1047,7 @@ $('agreeBtn').onclick = async () => {
 // ---------- Версия ----------
 // Telegram и GitHub Pages держат страницу в кэше до 10 минут. При открытии сверяемся с version.json (он без кэша)
 // и, если вышла новая версия, перезагружаемся по новому адресу — данные Telegram в адресе (#...) сохраняются.
-const APP_VERSION = '2026-12-08.1';
+const APP_VERSION = '2026-12-08.2';
 async function ensureFreshVersion() {
   if (!location.hostname.endsWith('github.io')) return false;
   try {
