@@ -112,6 +112,13 @@
   .status.red { background: var(--red); color: var(--white); }
   .check-ok { color: var(--bronze); font-weight: 700; }
 
+  .hday { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--ink-2); text-transform: uppercase;
+          letter-spacing: .04em; padding: 14px 0 2px; }
+  .hday:first-child { padding-top: 8px; }
+  .sheet-head { position: sticky; top: -10px; background: var(--white); display: flex; justify-content: space-between; align-items: center;
+                padding: 4px 0 10px; margin-top: -6px; z-index: 1; }
+  .x { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--grey); color: var(--ink); font-size: 22px; line-height: 1; cursor: pointer; }
+  h3 .link { font-size: 13px; }
   .season-card { display: flex; justify-content: space-between; align-items: center; padding: 18px; }
   .season-card b { font-size: 18px; display: block; }
 
@@ -125,6 +132,10 @@
   .flabel { display: block; color: var(--ink-2); font-size: 13px; margin: 10px 0 -4px 2px; }
                 font: inherit; margin: 12px 0; outline: none; transition: border-color .2s, background .2s; }
   input.field:focus { border-color: var(--bronze); background: var(--white); }
+  .field.bad { border-color: var(--red); background: var(--red-soft); }
+  .check.bad span { color: var(--red); }
+  .form-err { color: var(--red); font-size: 13px; margin: 4px 2px 12px; min-height: 0; }
+  .form-err:empty { display: none; }
   input.code { text-transform: uppercase; letter-spacing: .1em; font-weight: 600; }
   input::placeholder { color: var(--ink-3); letter-spacing: 0; font-weight: 400; text-transform: none; }
 
@@ -290,7 +301,7 @@
       <div class="card" id="perks"></div>
       <h3>Мои заказы</h3>
       <div class="card" id="orders"></div>
-      <h3>История</h3>
+      <h3>История <small class="link" id="historyAll">Вся история →</small></h3>
       <div class="card" id="history"></div>
       <h3>Справка</h3>
       <div class="card">
@@ -490,7 +501,7 @@ function render() {
   $('lvlFrom').textContent = `${fmt(S.earned)} заработано`;
   $('lvlNext').textContent = nxt ? `ещё ${fmt(nxt.from - S.earned)} до «${nxt.name}»` : 'максимальный уровень';
   $('lvlBar').style.width = Math.max(4, nxt ? ((S.earned - cur.from) / (nxt.from - cur.from) * 100) : 100) + '%';
-  $('perkLine').textContent = cur.mult > 1 ? `Бонус уровня ${multStr(cur.mult)} на викторины` : 'Тики не сгорают — копите на мерч';
+  $('perkLine').textContent = cur.quiz_bonus ? `Бонус уровня: +${cur.quiz_bonus} к каждой викторине` : 'Тики не сгорают — копите на мерч';
 
   $('streakNum').textContent = `${S.streak} ${plural(S.streak, 'день', 'дня', 'дней')} подряд`;
   // 7-й день серии — неделя закрыта: все 7 кружков закрашены, бонус уже начислен
@@ -499,8 +510,8 @@ function render() {
   $('streakDays').innerHTML = [1, 2, 3, 4, 5, 6, 7].map(i => `<div class="d ${i <= inWeek ? 'ok' : (i === inWeek + 1 ? 'next' : '')}">${i}</div>`).join('');
 
   const T = S.tasks, rows = [];
-  if (T.quiz) rows.push(taskRow('quiz', T.quiz.title, `${T.quiz.count} вопросов · до ${dateStr(T.quiz.closes_at)}`, T.quiz.done ? null : (T.quiz.in_progress ? 'продолжить' : 'до +' + Math.round(80 * cur.mult)), 'new'));
-  rows.push(taskRow('term', 'Термин дня', 'Один вопрос в день', T.term_done ? null : `+${Math.round(5 * cur.mult)}`));
+  if (T.quiz) rows.push(taskRow('quiz', T.quiz.title, `${T.quiz.count} вопросов · до ${dateStr(T.quiz.closes_at)}`, T.quiz.done ? null : (T.quiz.in_progress ? 'продолжить' : 'до +' + (T.quiz.count * 10 + 30 + cur.quiz_bonus)), 'new'));
+  rows.push(taskRow('term', 'Термин дня', 'Один вопрос в день', T.term_done ? null : `+${cur.term}`));
   rows.push(taskRow('comment', 'Комментарии под постами', `Засчитано сегодня: ${T.comments_today} из ${T.comments_max}`, T.comments_today >= T.comments_max ? null : '+5'));
   if (!T.quiz) rows.push(taskRow('noquiz', 'Викторина', 'Следующая скоро — анонс будет в канале', 'скоро', 'off'));
   $('homeTasks').innerHTML = rows.join('');
@@ -532,8 +543,8 @@ function render() {
     + (nxt ? `<div class="row"><div class="t muted">На уровне «${esc(nxt.name)}»: ${esc(nxt.perks.slice(0, 2).join(', ').toLowerCase())} и ещё ${nxt.perks.length - 2}</div><span class="status">${fmt(nxt.from)}</span></div>` : '');
   $('orders').innerHTML = S.orders.map(o => `<div class="row"><div class="t">${esc(o.item)}${o.size ? ', ' + esc(o.size) : ''}<small>#${o.id} · ${dateStr(o.created_at)}</small></div><span class="status">${esc(o.status)}</span></div>`).join('')
     || '<div class="row"><div class="t muted">Заказов пока нет</div></div>';
-  $('history').innerHTML = S.history.map(h => `<div class="row"><div class="t">${esc(h.note || KIND[h.kind] || h.kind)}<small>${dateStr(h.created_at)}</small></div>
-      <span class="${h.amount > 0 ? 'plus-amt' : 'minus-amt'}">${h.amount > 0 ? '' : '−'}${fmt(Math.abs(h.amount))}</span></div>`).join('') || '<div class="row"><div class="t muted">Пока пусто</div></div>';
+  // в профиле — только 3 последних дня, сгруппированные; полная история — во всплывающем окне
+  $('history').innerHTML = historyHTML(S.history, 3) || '<div class="row"><div class="t muted">Пока пусто</div></div>';
   $('rulesVer').textContent = 'вы приняли версию ' + S.rules_version;
   $('writeRow').style.display = S.user.can_write ? 'none' : '';
 }
@@ -666,9 +677,9 @@ function answerQ(choice, btn) {
 }
 function showQuizResult(r) {
   QQ = null;
-  const mult = S.levels[S.level].mult, amt = r.amount || 0;
+  const bonus = S.levels[S.level].quiz_bonus, amt = r.amount || 0;
   openSheet(`<div class="center"><span class="tag">Итоги</span><div class="result-num">${r.right} из ${r.total}</div>
-    <p>${r.right === r.total ? 'Все ответы верные — бонус +30!' : 'Хороший результат!'}${mult > 1 && amt ? '<br>С учётом бонуса уровня ' + multStr(mult) : ''}</p>
+    <p>${r.right === r.total ? 'Все ответы верные — бонус +30!' : 'Хороший результат!'}${bonus && r.right ? `<br>Включая бонус уровня +${bonus}` : ''}</p>
     <div class="reward"><b>+${amt}</b><span>${plural(amt, 'тик', 'тика', 'тиков')}</span></div>
     <button class="btn" id="quizOk">Готово</button></div>`);
   $('quizOk').onclick = async () => { closeSheet(); if (amt) earnedToast(r, 'Викторина'); await refresh(true); };
@@ -729,12 +740,25 @@ function openCheckout() {
     <label class="check"><input type="checkbox" id="agree"> <span class="muted">Даю согласие на обработку моих персональных данных
       (ФИО, телефон, адрес доставки): сбор, запись, хранение, использование и передачу службе доставки — для доставки заказа.
       Адрес удаляется после получения заказа.</span></label>
-    <button class="btn" id="confirmBtn" disabled>Подтвердить обмен</button>`);
+    <div class="form-err" id="formErr"></div>
+    <button class="btn" id="confirmBtn">Подтвердить обмен</button>`);
   const val = id => $(id).value.trim();
-  const upd = () => $('confirmBtn').disabled = !($('agree').checked && val('fio').split(/\s+/).length >= 2
-    && val('tel').replace(/\D/g, '').length >= 10 && val('addr').length >= 10);
-  ['fio', 'tel', 'addr'].forEach(id => $(id).oninput = upd); $('agree').onchange = upd; upd();
-  $('confirmBtn').onclick = () => placeOrder({ full_name: val('fio'), phone: val('tel'), address: val('addr'), consent: $('agree').checked });
+  // Кнопка всегда активна: при нажатии показываем, что именно не так (автозаполнение iOS не всегда шлёт события ввода)
+  const checks = [
+    ['fio', () => val('fio').split(/\s+/).filter(Boolean).length >= 2, 'Укажите фамилию и имя'],
+    ['tel', () => val('tel').replace(/\D/g, '').length >= 10, 'Укажите телефон — минимум 10 цифр'],
+    ['addr', () => val('addr').length >= 10, 'Укажите адрес полностью: город, улица, дом, квартира'],
+    ['agree', () => $('agree').checked, 'Отметьте согласие на обработку данных'],
+  ];
+  ['fio', 'tel', 'addr'].forEach(id => $(id).addEventListener('input', () => $(id).classList.remove('bad')));
+  $('confirmBtn').onclick = () => {
+    const bad = checks.filter(([, ok]) => !ok());
+    checks.forEach(([id]) => (id === 'agree' ? $('agree').closest('.check') : $(id)).classList.remove('bad'));
+    bad.forEach(([id]) => (id === 'agree' ? $('agree').closest('.check') : $(id)).classList.add('bad'));
+    if (bad.length) { $('formErr').textContent = bad.map(b => b[2]).join('. ') + '.'; return; }
+    $('formErr').textContent = '';
+    placeOrder({ full_name: val('fio'), phone: val('tel'), address: val('addr'), consent: true });
+  };
 }
 async function placeOrder(delivery) {
   try {
@@ -744,6 +768,41 @@ async function placeOrder(delivery) {
     closeSheet(); await refresh(true);
     toast(pick.item.digital ? 'Заказ оформлен! Редакция пришлёт рамку в личные сообщения' : r.status === 'review' ? 'Заказ на проверке у редакции — статус в профиле' : 'Заказ оформлен! Статус — в профиле');
   } catch (e) { toast(e.message); }
+}
+
+
+// ---------- История: группировка по дням, одинаковые операции за день склеиваются ----------
+const dayKey = iso => iso.slice(0, 10);
+function dayTitle(key) {
+  const d = new Date(key + 'T12:00:00'), t = new Date(); t.setHours(12, 0, 0, 0);
+  const diff = Math.round((t - d) / 864e5);
+  return diff === 0 ? 'Сегодня' : diff === 1 ? 'Вчера' : d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+}
+function groupHistory(list) {
+  const days = [];
+  for (const h of list) {
+    const k = dayKey(h.created_at);
+    let day = days[days.length - 1];
+    if (!day || day.key !== k) days.push(day = { key: k, items: [], total: 0 });
+    const label = h.kind === 'comment' ? 'Комментарии' : (h.note || KIND[h.kind] || h.kind);
+    const same = day.items.find(x => x.label === label && (x.amount > 0) === (h.amount > 0));
+    if (same) { same.amount += h.amount; same.count++; } else day.items.push({ label, amount: h.amount, count: 1 });
+    day.total += h.amount;
+  }
+  return days;
+}
+function historyHTML(list, maxDays) {
+  return groupHistory(list).slice(0, maxDays || 1e9).map(day => `<div class="hday"><span>${dayTitle(day.key)}</span><span>${day.total >= 0 ? '+' : '−'}${fmt(Math.abs(day.total))}</span></div>`
+    + day.items.map(x => `<div class="row"><div class="t">${esc(x.label)}${x.count > 1 ? ` <span class="muted">×${x.count}</span>` : ''}</div>
+      <span class="${x.amount > 0 ? 'plus-amt' : 'minus-amt'}">${x.amount > 0 ? '' : '−'}${fmt(Math.abs(x.amount))}</span></div>`).join('')).join('');
+}
+async function openHistory() {
+  openSheet(`<div class="sheet-head"><span class="ttl">История тиков</span><button class="x" id="histClose" aria-label="Закрыть">×</button></div><div id="histBody"><div class="spinner" style="margin:40px auto"></div></div>`);
+  $('histClose').onclick = closeSheet;
+  try {
+    const r = await call('/api/history');
+    if ($('histBody')) $('histBody').innerHTML = historyHTML(r.history) || '<p>Пока пусто</p>';
+  } catch (e) { if ($('histBody')) $('histBody').innerHTML = `<p>${esc(e.message)}</p>`; }
 }
 
 function openRules() {
@@ -947,6 +1006,7 @@ window.addEventListener('resize', () => {
 });
 $('tourRow').onclick = () => openTour();
 $('supportRow').onclick = openBot;
+$('historyAll').onclick = openHistory;
 $('writeRow').onclick = () => askWriteAccess(true);
 const updAgree = () => $('agreeBtn').disabled = !($('c1').checked && $('c2').checked);
 $('c1').onchange = updAgree; $('c2').onchange = updAgree;
@@ -965,7 +1025,7 @@ $('agreeBtn').onclick = async () => {
 // ---------- Версия ----------
 // Telegram и GitHub Pages держат страницу в кэше до 10 минут. При открытии сверяемся с version.json (он без кэша)
 // и, если вышла новая версия, перезагружаемся по новому адресу — данные Telegram в адресе (#...) сохраняются.
-const APP_VERSION = '2026-12-02.7';
+const APP_VERSION = '2026-12-08.1';
 async function ensureFreshVersion() {
   if (!location.hostname.endsWith('github.io')) return false;
   try {
